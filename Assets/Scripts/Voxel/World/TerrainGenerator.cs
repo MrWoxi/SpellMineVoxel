@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public class TerrainGenerator : MonoBehaviour
+public class TerrainGenerator : Singleton<TerrainGenerator>
 {
     public float BaseHeight;
     public NoiseOctaveSettings[] Octaves;
@@ -18,10 +18,13 @@ public class TerrainGenerator : MonoBehaviour
     int MinHeight = -1 * 8 * 32;
     private FastNoiseLite[] noiseOctaves;
 
-    public void Awake()
+    protected override void Awake()
     {
+        base.Awake();
+        if (Main != this) return;
         UpdateNoise();
     }
+
     public void UpdateNoise()
     {
         SumAmplitude = 0;

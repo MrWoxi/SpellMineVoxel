@@ -376,7 +376,6 @@ public class ChunkRendererAsync : MonoBehaviour
                 int SizeResult = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
                 var positions = new Vector3[SizeResult];
                 var colors = new Vector4[SizeResult];
-                int indexResult = 0;
                 for (int z = minZ; z <= maxZ; z++)
                 {
                     for (int y = minY; y <= maxY; y++)
@@ -398,11 +397,10 @@ public class ChunkRendererAsync : MonoBehaviour
                                 if (chunkData.Blocks[index] != BlockType.Air && chunkData.Blocks[index] != BlockType.Bedrock)
                                 {
 
-                                    positions[indexResult] = new Vector3(x, y, z) + chunkData.ChunkPosition + new Vector3(0.5f, 0.5f, 0.5f);
-                                    colors[indexResult] = chunkData.Blocks[index].GetColor() / 255f;
-                                    indexResult++;
-
+                                    positions[deleted] = new Vector3(x, y, z) + chunkData.ChunkPosition + new Vector3(0.5f, 0.5f, 0.5f);
+                                    colors[deleted] = chunkData.Blocks[index].GetColor() / 255f;
                                     chunkData.Blocks[index] = BlockType.Air;
+
                                     deleted++;
                                 }
 
@@ -412,7 +410,7 @@ public class ChunkRendererAsync : MonoBehaviour
                     }
                 }
                 chunkData.ActiveBlockCount -= deleted;
-                return (positions, colors, indexResult);
+                return (positions, colors, deleted);
             });
         }
         finally

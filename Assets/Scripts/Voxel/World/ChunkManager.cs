@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
-public class ChunkManager : MonoBehaviour
+public class ChunkManager : Singleton<ChunkManager>
 {
 
     [NonSerialized] public Dictionary<Vector3Int, ChunkData> ChunksData = new Dictionary<Vector3Int, ChunkData>();
@@ -17,6 +17,13 @@ public class ChunkManager : MonoBehaviour
 
     [SerializeField] private ChunkSpawner chunkSpawner;
 
+    public Action<int> DestroedBlocks;
+
+    protected override void Awake()
+    {   
+        base.Awake();
+        if (Main != this) return;
+    }
     public async Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse)
     {
         Vector3Int centerChunk = Vector3Int.FloorToInt(worldHitPoint);
@@ -44,7 +51,7 @@ public class ChunkManager : MonoBehaviour
         {
             deleteTasks.Add(chunk.GetComponent<ChunkRendererAsync>().DeleteBlocksAsync(worldHitPoint , worldRadius));
         }
-        
+
 
         var results = await Task.WhenAll(deleteTasks);
 
@@ -65,8 +72,11 @@ public class ChunkManager : MonoBehaviour
 
 
         particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, Forse);
-        
 
+        for (int i = 0; i < results.Length; i++)
+        {
+            DestroedBlocks?.Invoke(results[i].countBloks);
+        }
         var renderTasks = new List<Task>();
         foreach(GameObject chunk in Chunks)
         {

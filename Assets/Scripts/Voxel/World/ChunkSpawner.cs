@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using static Index;
 
-public class ChunkSpawner : MonoBehaviour
+public class ChunkSpawner : Singleton<ChunkSpawner>
 {
 
     bool _spawning = false;
@@ -16,7 +16,29 @@ public class ChunkSpawner : MonoBehaviour
     [SerializeField] ChunkManager chunkManager;
     [SerializeField] TerrainGenerator terrainGenerator;
     Vector3Int previousPlayerChunkPosition = new Vector3Int(0, 0, 0);
+    protected override void Awake()
+    {
+        base.Awake();
+        if (Main != this) return;
+    }
+    private async void Start()
+    {
+        if (_spawning) return;
+        _spawning = true;
 
+        try
+        {
+            await SpawnNewChunks(Vector3Int.zero);
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
+        finally
+        {
+            _spawning = false;
+        }
+    }
     private async void FixedUpdate()
     {
         if (player == null) return;

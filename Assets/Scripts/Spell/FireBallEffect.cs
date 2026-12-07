@@ -18,8 +18,8 @@ public class FireBallEffect : MonoBehaviour
     }
     private void OnCollisionEnter(Collision collision)
     {
-        if (((1 << collision.gameObject.layer) & destroyableLayers) == 0)
-            return;
+        if (((1 << collision.gameObject.layer) & destroyableLayers) == 0) return;
+
         ExplodeAndDestroy(collision.contacts[0].point, true);
     }
     private void FixedUpdate()
