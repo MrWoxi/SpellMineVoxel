@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FonShader
+  m_Shader: {fileID: -6465566751694194690, guid: dad552c386a39a34ba94406a430caccc, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseTexture2D:
+        m_Texture: {fileID: 2800000, guid: fdae452cb9f7ad741b90961e9f67c97d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Triplanar_284ccd96690d4dd085bd84379a815eaa_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: 19ba16cc79b9629428cc08d6f4ad5182, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_Lightmaps:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_LightmapsInd:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - unity_ShadowMasks:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Doun: 0.8
+    - _NoiseMultiple: 0.02
+    - _Offset: 20
+    - _SpeedColor: 0
+    - _SpeedLine: 1
+    - _Step: 16
+    - _Tiling: 6.13
+    - _Up: 1.5
+    m_Colors:
+    - _Center: {r: 0.5, g: 0, b: 0, a: 0}
+    - _Color: {r: 0.5840786, g: 0.6795426, b: 0.61720675, a: 1}
+    - _ColorDoun: {r: 0.8374972, g: 0.99215686, b: 0.5952941, a: 1}
+    - _olorUp: {r: 0.9784541, g: 0.98039216, b: 0.9254902, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -1,5 +1,14 @@
 {
   "dependencies": {
+    "com.maro.uilinedrawer": {
+      "version": "https://github.com/Lamonin/UILineDrawer.git?path=/Assets/UILineDrawer/#0.4.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.mathematics": "1.2.1"
+      },
+      "hash": "206d7e28a88184fece093483fa30e6dc31b33dd1"
+    },
     "com.unity.2d.sprite": {
       "version": "1.0.0",
       "depth": 0,
@@ -89,7 +98,7 @@
     },
     "com.unity.mathematics": {
       "version": "1.4.0",
-      "depth": 3,
+      "depth": 1,
       "source": "builtin",
       "dependencies": {}
     },

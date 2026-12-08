@@ -160,7 +160,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FireBallData
   Speed: 60
-  Radius: 25
+  Radius: 50
   Force: 5000
 --- !u!114 &6953524480612732553
 MonoBehaviour:

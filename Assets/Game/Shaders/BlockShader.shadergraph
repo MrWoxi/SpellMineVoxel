@@ -550,10 +550,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -693.0,
-            "y": 320.9999694824219,
-            "width": 208.00006103515626,
-            "height": 432.0000915527344
+            "x": -695.0000610351563,
+            "y": 511.0000305175781,
+            "width": 208.00003051757813,
+            "height": 432.0000305175781
         }
     },
     "m_Slots": [
@@ -716,7 +716,7 @@
     "m_CustomBinding": "",
     "m_BareResource": false,
     "m_Texture": {
-        "m_SerializedTexture": "{\"texture\":{\"fileID\":2800000,\"guid\":\"77713a8c73818fa40a90db507d0805a0\",\"type\":3}}",
+        "m_SerializedTexture": "{\"texture\":{\"fileID\":2800000,\"guid\":\"dd89da71a7feb4f40912867497094aa8\",\"type\":3}}",
         "m_Guid": ""
     },
     "m_DefaultType": 0
@@ -1276,10 +1276,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -693.0001220703125,
-            "y": -29.999996185302736,
-            "width": 207.99990844726563,
-            "height": 302.0
+            "x": -776.0000610351563,
+            "y": 152.00003051757813,
+            "width": 208.00006103515626,
+            "height": 302.0000305175781
         }
     },
     "m_Slots": [
@@ -1740,10 +1740,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -1164.0,
-            "y": -34.99997329711914,
-            "width": 208.0,
-            "height": 311.9999694824219
+            "x": -1200.0001220703125,
+            "y": 152.00001525878907,
+            "width": 208.00006103515626,
+            "height": 312.0
         }
     },
     "m_Slots": [

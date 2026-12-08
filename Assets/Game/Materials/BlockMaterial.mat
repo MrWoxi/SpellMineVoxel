@@ -102,7 +102,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Triplanar_2eff42cc19d0483fbed4f431185bed26_Texture_1_Texture2D:
-        m_Texture: {fileID: 2800000, guid: 77713a8c73818fa40a90db507d0805a0, type: 3}
+        m_Texture: {fileID: 2800000, guid: dd89da71a7feb4f40912867497094aa8, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Triplanar_79681664f3cf4d4a850a01283d113c8a_Texture_1_Texture2D:
