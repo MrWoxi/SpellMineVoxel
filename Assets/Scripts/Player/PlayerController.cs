@@ -34,6 +34,8 @@ public class PlayerController : MonoBehaviour
     private float lastJumpTime = -10f;
     private int jumpTapCount = 0;
 
+    private bool invertY;
+    private Camera playerCamera;
     private float currentPitch = 0f;    // текущий угол наклона камеры (для надёжного ограничения)
     private const float MinPitch = -90f;
     private const float MaxPitch = 90f;
@@ -44,7 +46,9 @@ public class PlayerController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         if (cameraTransform == null)
-            cameraTransform = GetComponentInChildren<Camera>().transform;
+            cameraTransform = GetComponentInChildren<Camera>(true).transform;
+        playerCamera = cameraTransform.GetComponentInChildren<Camera>(true);
+        ApplyLookSettings();
 
         inputActions = new InputSystem_Actions();
 
@@ -87,7 +91,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // Вертикальный поворот камеры (тангаж) выполняем здесь, используя отдельную переменную
-        currentPitch -= lookInput.y * mouseSensitivity;
+        currentPitch -= lookInput.y * mouseSensitivity * (invertY ? -1f : 1f);
         currentPitch = Mathf.Clamp(currentPitch, MinPitch, MaxPitch);
         cameraTransform.localRotation = Quaternion.Euler(currentPitch, 0f, 0f);
     }
@@ -154,6 +158,14 @@ public class PlayerController : MonoBehaviour
             rb.useGravity = true;
         }
         jumpPressed = false;
+    }
+
+    public void ApplyLookSettings()
+    {
+        mouseSensitivity = Mathf.Clamp(SettingsStorage.MouseSensitivity, .05f, 1f);
+        invertY = SettingsStorage.InvertY;
+        if (playerCamera != null)
+            playerCamera.fieldOfView = SettingsStorage.FieldOfView;
     }
 
     private void OnDrawGizmosSelected()
