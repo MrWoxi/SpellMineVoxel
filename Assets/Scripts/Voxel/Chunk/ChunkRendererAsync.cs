@@ -362,14 +362,14 @@ public class ChunkRendererAsync : MonoBehaviour
                 Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
                 int radius = Mathf.CeilToInt(worldRadius);
 
-                int minX = Mathf.Max(0, centerBlocksIndex.x - radius);
-                int maxX = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
+                int minX = System.Math.Max(0, centerBlocksIndex.x - radius);
+                int maxX = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
 
-                int minY = Mathf.Max(0, centerBlocksIndex.y - radius);
-                int maxY = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.y + radius);
+                int minY = System.Math.Max(0, centerBlocksIndex.y - radius);
+                int maxY = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.y + radius);
 
-                int minZ = Mathf.Max(0, centerBlocksIndex.z - radius);
-                int maxZ = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
+                int minZ = System.Math.Max(0, centerBlocksIndex.z - radius);
+                int maxZ = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
 
                 int deleted = 0;
                 int index;
@@ -434,14 +434,14 @@ public class ChunkRendererAsync : MonoBehaviour
                 float sqrRadius = radius * radius;
 
 
-                int minX = Mathf.Max(0, centerBlocksIndex.x - radius);
-                int maxX = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
+                int minX = System.Math.Max(0, centerBlocksIndex.x - radius);
+                int maxX = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
 
-                int minY = Mathf.Max(0, centerBlocksIndex.y - radius);
-                int maxY = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.y + radius);
+                int minY = System.Math.Max(0, centerBlocksIndex.y - radius);
+                int maxY = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.y + radius);
 
-                int minZ = Mathf.Max(0, centerBlocksIndex.z - radius);
-                int maxZ = Mathf.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
+                int minZ = System.Math.Max(0, centerBlocksIndex.z - radius);
+                int maxZ = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
 
                 int addBlocksCount = 0;
                 int index;
@@ -489,6 +489,39 @@ public class ChunkRendererAsync : MonoBehaviour
         }
     }
 
+    public void SpawnOre(Vector3Int StartPositionStructure, OreData oreData)
+    {
+        Vector3Int ChankWorldPosition = chunkData.ChunkPosition;
+
+        int minX = System.Math.Max(0, StartPositionStructure.x - ChankWorldPosition.x);
+        int maxX = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.x + oreData.Size_X - ChankWorldPosition.x);
+
+        int minY = System.Math.Max(0, StartPositionStructure.y - ChankWorldPosition.y);
+        int maxY = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.y + oreData.Size_Y - ChankWorldPosition.y);
+
+        int minZ = System.Math.Max(0, StartPositionStructure.z - ChankWorldPosition.z);
+        int maxZ = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.z + oreData.Size_Z - ChankWorldPosition.z);
+
+
+        int index_1;
+        int index_2;
+        for (int z = minZ; z < maxZ; z++)
+        {
+            for (int y = minY; y < maxY; y++)
+            {
+                for (int x = minX; x < maxX; x++)
+                {
+                    index_1 = GetIndex(x, y, z);
+                    index_2 = (ChankWorldPosition.x + x - StartPositionStructure.x) + (ChankWorldPosition.y + y - StartPositionStructure.y) * oreData.Size_X + (ChankWorldPosition.z + z - StartPositionStructure.z) * oreData.Size_X * oreData.Size_Y;
+                    if (oreData.Blocks[index_2] != BlockType.Air && chunkData.Blocks[index_1] == BlockType.Stone)
+                    {
+                        chunkData.Blocks[index_1] = oreData.Blocks[index_2];
+                    }
+
+                }
+            }
+        }
+    }
     public void ReplaceOnStructure(Vector3Int StartPositionStructure, ChunkDataObject ChunkDataObject)
     {
 
@@ -496,14 +529,14 @@ public class ChunkRendererAsync : MonoBehaviour
 
         Vector3Int ChankWorldPosition = chunkData.ChunkPosition;
 
-        int minX = Mathf.Max(0, StartPositionStructure.x - ChankWorldPosition.x);
-        int maxX = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.x + ChunkDataObject.Size_X - ChankWorldPosition.x);
+        int minX = System.Math.Max(0, StartPositionStructure.x - ChankWorldPosition.x);
+        int maxX = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.x + ChunkDataObject.Size_X - ChankWorldPosition.x);
 
-        int minY = Mathf.Max(0, StartPositionStructure.y - ChankWorldPosition.y);
-        int maxY = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.y + ChunkDataObject.Size_Y - ChankWorldPosition.y);
+        int minY = System.Math.Max(0, StartPositionStructure.y - ChankWorldPosition.y);
+        int maxY = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.y + ChunkDataObject.Size_Y - ChankWorldPosition.y);
 
-        int minZ = Mathf.Max(0, StartPositionStructure.z - ChankWorldPosition.z);
-        int maxZ = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.z + ChunkDataObject.Size_Z - ChankWorldPosition.z);
+        int minZ = System.Math.Max(0, StartPositionStructure.z - ChankWorldPosition.z);
+        int maxZ = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.z + ChunkDataObject.Size_Z - ChankWorldPosition.z);
 
 
         int index_1;
@@ -517,12 +550,12 @@ public class ChunkRendererAsync : MonoBehaviour
                 {
                     index_1 = GetIndex(x, y, z);
                     index_2 = (ChankWorldPosition.x + x - StartPositionStructure.x) + (ChankWorldPosition.y + y - StartPositionStructure.y) * ChunkDataObject.Size_X + (ChankWorldPosition.z + z - StartPositionStructure.z) * ChunkDataObject.Size_X * ChunkDataObject.Size_Y;
-                    if (ChunkDataObject.Blocks[index_2] != BlockType.Air && ChunkDataObject.Blocks[index_1] != BlockType.Bedrock)
+                    if (ChunkDataObject.Blocks[index_2] != BlockType.Air && chunkData.Blocks[index_1] != BlockType.Bedrock)
                     {
                         chunkData.Blocks[index_1] = ChunkDataObject.Blocks[index_2];
 
 
-                        if(ChunkDataObject.Blocks[index_1] == BlockType.Air)
+                        if(chunkData.Blocks[index_1] == BlockType.Air)
                         {
                             addBlocksCount++;
                         }
@@ -542,14 +575,14 @@ public class ChunkRendererAsync : MonoBehaviour
 
         Vector3Int ChankWorldPosition = chunkData.ChunkPosition;
 
-        int minX = Mathf.Max(0, StartPositionStructure.x - ChankWorldPosition.x);
-        int maxX = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.x + ChunkDataObject.Size_X - ChankWorldPosition.x);
+        int minX = System.Math.Max(0, StartPositionStructure.x - ChankWorldPosition.x);
+        int maxX = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.x + ChunkDataObject.Size_X - ChankWorldPosition.x);
 
-        int minY = Mathf.Max(0, StartPositionStructure.y - ChankWorldPosition.y);
-        int maxY = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.y + ChunkDataObject.Size_Y - ChankWorldPosition.y);
+        int minY = System.Math.Max(0, StartPositionStructure.y - ChankWorldPosition.y);
+        int maxY = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.y + ChunkDataObject.Size_Y - ChankWorldPosition.y);
 
-        int minZ = Mathf.Max(0, StartPositionStructure.z - ChankWorldPosition.z);
-        int maxZ = Mathf.Min(ChunkData.ChunkSize, StartPositionStructure.z + ChunkDataObject.Size_Z - ChankWorldPosition.z);
+        int minZ = System.Math.Max(0, StartPositionStructure.z - ChankWorldPosition.z);
+        int maxZ = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.z + ChunkDataObject.Size_Z - ChankWorldPosition.z);
 
         int index_1;
         int index_2;

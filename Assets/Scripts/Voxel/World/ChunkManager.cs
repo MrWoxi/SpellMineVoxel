@@ -24,6 +24,22 @@ public class ChunkManager : Singleton<ChunkManager>
         base.Awake();
         if (Main != this) return;
     }
+
+    public ChunkData GetChunk(Vector3Int pos)
+    {
+        Vector3Int posChunk = new Vector3Int
+            (
+                pos.x & ChunkData.ChunkSize - 1,
+                pos.y & ChunkData.ChunkSize - 1,
+                pos.z & ChunkData.ChunkSize - 1
+            );
+
+        if(ChunksData.TryGetValue(posChunk, out ChunkData value))
+        {
+            return value;
+        }
+        return null;
+    }
     public async Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse)
     {
         Vector3Int centerChunk = Vector3Int.FloorToInt(worldHitPoint);
@@ -128,7 +144,7 @@ public class ChunkManager : Singleton<ChunkManager>
 
     public void AddStructure(Vector3Int position, ChunkDataObject ChunkDataObject)
     {
-        if (!ChunkDataObject) return;
+        if (ChunkDataObject == null) return;
 
         List<GameObject> Chunks = new List<GameObject>();
 
@@ -158,7 +174,7 @@ public class ChunkManager : Singleton<ChunkManager>
 
     public void ReplaceOnStructure(Vector3Int position, ChunkDataObject ChunkDataObject)
     {
-        if (!ChunkDataObject || ChunkDataObject.Blocks == null) return;
+        if (ChunkDataObject == null || ChunkDataObject.Blocks == null) return;
 
 
 
@@ -186,5 +202,47 @@ public class ChunkManager : Singleton<ChunkManager>
             chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync();
         }
 
+    }
+    public async Task SpawnOres(Vector3Int position, OreData oreData)
+    {
+        if (oreData == null || oreData.Blocks == null) return;
+
+        List<GameObject> Chunks = new List<GameObject>();
+
+        for (int z = position.z & ~(ChunkData.ChunkSize - 1); z < position.z + oreData.Size_Z; z += ChunkData.ChunkSize)
+            for (int y = position.y & ~(ChunkData.ChunkSize - 1); y < position.y + oreData.Size_Y; y += ChunkData.ChunkSize)
+                for (int x = position.x & ~(ChunkData.ChunkSize - 1); x < position.x + oreData.Size_X; x += ChunkData.ChunkSize)
+                {
+                    Vector3Int positionChank = new Vector3Int(x, y, z);
+                    if (!ChunksGameObject.TryGetValue(positionChank, out GameObject chunk))
+                    {
+                        chunkSpawner.SpawnChunk(positionChank);
+                    }
+                    Chunks.Add(ChunksGameObject[positionChank]);
+                }
+
+
+        ChunkRendererAsync[] chunksRendererAsync = new ChunkRendererAsync[Chunks.Count];
+        for (int i = 0; i < chunksRendererAsync.Length; i++)
+        {
+            chunksRendererAsync[i] = Chunks[i].GetComponent<ChunkRendererAsync>();
+        }
+
+
+        Task[] updateDataTasks = new Task[Chunks.Count];
+        for (int i = 0; i < chunksRendererAsync.Length; i++) 
+        { 
+            ChunkRendererAsync chunkRendererAsync = chunksRendererAsync[i];
+            updateDataTasks[i] = Task.Run(() => chunkRendererAsync.SpawnOre(position, oreData));
+        }
+
+        await Task.WhenAll(updateDataTasks);
+
+        Task[] updateMeshTasks = new Task[Chunks.Count];
+        for (int i = 0; i < chunksRendererAsync.Length; i++)
+        {
+            ChunkRendererAsync chunkRendererAsync = chunksRendererAsync[i];
+            updateMeshTasks[i] = chunkRendererAsync.RenderingMeshAsync();
+        }
     }
 }

@@ -817,126 +817,274 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.size
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[0].Amplitude
-      value: 250
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[0].Frequency
-      value: 0.005
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[0].NoiseType
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[1].Amplitude
-      value: 150
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[1].Frequency
-      value: 0.02
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[2].Amplitude
-      value: 10
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[2].Frequency
-      value: 0.1
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[2].NoiseType
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[3].Amplitude
-      value: 1000
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[3].Frequency
-      value: 0.001
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[3].NoiseType
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[4].Amplitude
-      value: 100
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[4].Frequency
-      value: 0.01
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[4].NoiseType
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[5].Amplitude
-      value: 50
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[5].Frequency
-      value: 0.02
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[5].NoiseType
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[6].Amplitude
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[6].Frequency
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 299360310651370329, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Octaves.Array.data[6].NoiseType
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 815179737902619871, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: chunkSpawner
-      value: 
-      objectReference: {fileID: 832433021}
-    - target: {fileID: 815179737902619871, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: testParticle
-      value: 
-      objectReference: {fileID: 1839179117}
     - target: {fileID: 815179737902619871, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
       propertyPath: particleManager
       value: 
       objectReference: {fileID: 1839179117}
-    - target: {fileID: 815179737902619871, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: someStructureField
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.size
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[0]'
       value: 
-      objectReference: {fileID: 11400000, guid: 9fe8384ebe222ab47a9c514696164a8e, type: 2}
-    - target: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: Tree
+      objectReference: {fileID: 11400000, guid: f534beb534fc4f9fb9eb7559c29b69b3, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[1]'
       value: 
-      objectReference: {fileID: 11400000, guid: 9fe8384ebe222ab47a9c514696164a8e, type: 2}
+      objectReference: {fileID: 11400000, guid: dc3bf7b330f74dfaa14ada0296597e53, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[2]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 47dc043255294ac48b0d15e10dc12a6b, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[3]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 28416328226149e8bbb72ec4f0ca43e2, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[4]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 47eb334e518d4cabb12b890c9de61fe5, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[5]'
+      value: 
+      objectReference: {fileID: 11400000, guid: b817834603864420bb0e6eeb59b075ac, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[6]'
+      value: 
+      objectReference: {fileID: 11400000, guid: c15880492aa044778c046ba074f999ee, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[7]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 93eb40323ddc4b528ac1fd0612afee86, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[8]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 4cb1719498fd416c91d8b0707ebe5151, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[9]'
+      value: 
+      objectReference: {fileID: 11400000, guid: c62f34e224c040638713aca5153f8e3a, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[10]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 9d7ddce642684d7b8e77615dcd722ae8, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[11]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 38b8238e600341a095764fb2b5fa55b2, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[12]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 47eb334e518d4cabb12b890c9de61fe5, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: 'ores.Array.data[13]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 47eb334e518d4cabb12b890c9de61fe5, type: 2}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].Chance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].Chance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].Chance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].Chance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].Chance
+      value: 50
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].SellSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].SellSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].SellSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].SellSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].SellSize
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].BlockType
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].MaxHeight
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].MaxRadius
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].MinHeight
+      value: -100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].MinRadius
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].BlockType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].MaxHeight
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].MaxRadius
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].MinHeight
+      value: -100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].MinRadius
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].BlockType
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].MaxHeight
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].MaxRadius
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].MinHeight
+      value: -100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].MinRadius
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].BlockType
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].MaxHeight
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].MaxRadius
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].MinHeight
+      value: -100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].MinRadius
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].BlockType
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].MaxHeight
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].MaxRadius
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].MinHeight
+      value: -100
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].MinRadius
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].PlotnostiOre
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].PlotnostiOre
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].PlotnostiOre
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].PlotnostiOre
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].PlotnostiOre
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].NoiseSettings.Amplitude
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[0].NoiseSettings.Frequency
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].NoiseSettings.Amplitude
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[1].NoiseSettings.Frequency
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].NoiseSettings.Amplitude
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[2].NoiseSettings.Frequency
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].NoiseSettings.Amplitude
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[3].NoiseSettings.Frequency
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].NoiseSettings.Amplitude
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2169443630910073023, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
+      propertyPath: ores.Array.data[4].NoiseSettings.Frequency
+      value: 0.05
+      objectReference: {fileID: 0}
     - target: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
       propertyPath: player
       value: 
       objectReference: {fileID: 421867092}
-    - target: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: chunkManager
-      value: 
-      objectReference: {fileID: 567255276}
-    - target: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: ChunkViewRadiusY
-      value: 8
-      objectReference: {fileID: 0}
-    - target: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-      propertyPath: ChunkViewRadiusXZ
-      value: 8
-      objectReference: {fileID: 0}
     - target: {fileID: 4423741667169163574, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -1569,17 +1717,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &567255276 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 815179737902619871, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-  m_PrefabInstance: {fileID: 381033232}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3d38e1643e3d59c429e6d86dff38655e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChankManager
 --- !u!1 &777594993
 GameObject:
   m_ObjectHideFlags: 0
@@ -1674,17 +1811,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 777594993}
   m_CullTransparentMesh: 1
---- !u!114 &832433021 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 2992873168171678172, guid: 756e423245b1b0049b4c8168e6d05359, type: 3}
-  m_PrefabInstance: {fileID: 381033232}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 22df6aa4394970e45966d762628d1de7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChunkSpawner
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -2033,7 +2159,7 @@ VisualEffect:
       - m_Value: 5000
         m_Name: Forse
         m_Overridden: 1
-      - m_Value: 100
+      - m_Value: 200
         m_Name: Radius
         m_Overridden: 1
     m_Vector2f:
@@ -2046,7 +2172,7 @@ VisualEffect:
       - m_Value: {x: 0, y: 2, z: 0}
         m_Name: PositionPlayer
         m_Overridden: 1
-      - m_Value: {x: -137.37543, y: -144.625, z: 38.17401}
+      - m_Value: {x: 157.02939, y: 39.52565, z: 132.94348}
         m_Name: PointExplosion
         m_Overridden: 1
     m_Vector4f:
@@ -2055,7 +2181,7 @@ VisualEffect:
       m_Array: []
     m_Int:
       m_Array:
-      - m_Value: 17649
+      - m_Value: 25865
         m_Name: SpawnCount
         m_Overridden: 1
     m_Matrix4x4f:
@@ -2197,9 +2323,9 @@ RectTransform:
   - {fileID: 1954103170}
   m_Father: {fileID: 1458769986}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 105, y: -70}
+  m_AnchorMin: {x: 1, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -105, y: -30}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1112584374
@@ -2215,15 +2341,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.8970643, b: 0, a: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 10907, guid: 0000000000000000f000000000000000, type: 0}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -2521,8 +2647,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 33.1, y: 0}
-  m_SizeDelta: {x: 25, y: 25}
+  m_AnchoredPosition: {x: 155, y: 0}
+  m_SizeDelta: {x: 50, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1387381914
 MonoBehaviour:
@@ -2537,14 +2663,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.6455113, b: 0, a: 1}
+  m_Color: {r: 0.61529666, g: 0.7735849, b: 0.4780171, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 82273761e800a254daf162acc188c2b6, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ef5296da913133442a99a924aa70e96e, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2580,7 +2706,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1396391710
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2741,8 +2867,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 60
-  m_fontSizeBase: 60
+  m_fontSize: 20
+  m_fontSizeBase: 20
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -3535,8 +3661,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.5, y: 0}
-  m_SizeDelta: {x: 200, y: 50}
+  m_AnchoredPosition: {x: -87.9, y: 0}
+  m_SizeDelta: {x: 200, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1954103171
 MonoBehaviour:
@@ -3560,8 +3686,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 10000
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: faf851c54b4386f4fbfbf028af0d0040, type: 2}
+  m_sharedMaterial: {fileID: -2834647271324495552, guid: faf851c54b4386f4fbfbf028af0d0040, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -3585,14 +3711,14 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 32
+  m_fontSize: 24.3
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
   m_fontSizeMin: 18
   m_fontSizeMax: 32
   m_fontStyle: 0
-  m_HorizontalAlignment: 2
+  m_HorizontalAlignment: 4
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -3624,7 +3750,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 64.13427, y: 0, z: 0, w: 0}
+  m_margin: {x: 66.4545, y: 5.6923065, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0

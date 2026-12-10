@@ -9,9 +9,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4423741667169163574}
-  - component: {fileID: 2992873168171678172}
-  - component: {fileID: 299360310651370329}
   - component: {fileID: 4561083843262157562}
+  - component: {fileID: 2992873168171678172}
+  - component: {fileID: 2169443630910073023}
+  - component: {fileID: 299360310651370329}
   - component: {fileID: 815179737902619871}
   m_Layer: 0
   m_Name: ChunkManager
@@ -35,43 +36,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2992873168171678172
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7949673594106211034}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 22df6aa4394970e45966d762628d1de7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChunkSpawner
-  ChunkViewRadiusY: 8
-  ChunkViewRadiusXZ: 8
-  player: {fileID: 0}
-  worldChunks: {fileID: 815179737902619871}
-  terrainGenerator: {fileID: 299360310651370329}
---- !u!114 &299360310651370329
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7949673594106211034}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 79439777c7bfc1b4dbb1d8582f34710a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TerrainGenerator
-  BaseHeight: 0
-  Octaves:
-  - NoiseType: 3
-    Frequency: 0.0333
-    Amplitude: 4
-  - NoiseType: 3
-    Frequency: 0.04
-    Amplitude: 3
 --- !u!54 &4561083843262157562
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -99,6 +63,58 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &2992873168171678172
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7949673594106211034}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22df6aa4394970e45966d762628d1de7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChunkSpawner
+  ChunkViewRadiusY: 8
+  ChunkViewRadiusXZ: 8
+  player: {fileID: 0}
+  chunkManager: {fileID: 815179737902619871}
+  terrainGenerator: {fileID: 299360310651370329}
+--- !u!114 &2169443630910073023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7949673594106211034}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8484d24ce7940974594ae0ad0037eac5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OreGenerator
+--- !u!114 &299360310651370329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7949673594106211034}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79439777c7bfc1b4dbb1d8582f34710a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainGenerator
+  BaseHeight: 0
+  Octaves:
+  - NoiseType: 0
+    Frequency: 0.005
+    Amplitude: 250
+  - NoiseType: 3
+    Frequency: 0.02
+    Amplitude: 150
+  - NoiseType: 3
+    Frequency: 0.1
+    Amplitude: 10
 --- !u!114 &815179737902619871
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -113,3 +129,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChankManager
   ChunkPrefab: {fileID: 494133064943186793, guid: c41a7ac39e3b14c46b3a92f5f82ba51c, type: 3}
   MovingObjectPrefab: {fileID: 0}
+  particleManager: {fileID: 0}
+  chunkSpawner: {fileID: 2992873168171678172}
+  someStructureField: {fileID: 11400000, guid: 9fe8384ebe222ab47a9c514696164a8e, type: 2}
