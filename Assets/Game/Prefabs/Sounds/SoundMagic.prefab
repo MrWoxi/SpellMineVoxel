@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 1522694345686404695}
   - component: {fileID: 7531031316667324317}
   - component: {fileID: 646231862094865508}
+  - component: {fileID: 3801785348591432243}
   m_Layer: 0
   m_Name: SoundMagic
   m_TagString: Untagged
@@ -143,3 +144,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DestroyAfterTime
   Lifetime: 10
+--- !u!114 &3801785348591432243
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3241330944478870203}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b869993fc05f048c89dca4f1625f2948, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SettingsAudio
+  music: 0
