@@ -3,8 +3,11 @@ using UnityEngine;
 
 public class TerrainGenerator : Singleton<TerrainGenerator>
 {
+    private const int DefaultWorldSeed = 182;
+
     public float BaseHeight;
     public NoiseOctaveSettings[] Octaves;
+    [SerializeField] private Vector2Int caveEntrance = new Vector2Int(16, 12);
 
     [Serializable]
     public class NoiseOctaveSettings
@@ -13,139 +16,146 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         public float Frequency = 0.2f;
         public float Amplitude = 1f;
     }
-    BlockType[] solidChunkVoxelData = new BlockType[ChunkData.CountBloks];
-    float SumAmplitude = 0;
-    int MinHeight = -1 * 8 * 32;
-    private FastNoiseLite[] noiseOctaves;
-    private OreVeins[] oreVeins = Array.Empty<OreVeins>();
+
+    private readonly BlockType[] solidChunkVoxelData = new BlockType[ChunkData.CountBloks];
+    private volatile TerrainSnapshot snapshot;
 
     protected override void Awake()
     {
         base.Awake();
         if (Main != this) return;
-        for (int i = 0; i < solidChunkVoxelData.Length; i++)
-            solidChunkVoxelData[i] = BlockType.Stone;
+        Array.Fill(solidChunkVoxelData, BlockType.Stone);
         UpdateNoise();
     }
 
     public void UpdateNoise()
     {
-        oreVeins = TryGetComponent<OreGenerator>(out var oreGenerator)
-            ? oreGenerator.CreateSnapshot() : Array.Empty<OreVeins>();
-        SumAmplitude = 0;
-        noiseOctaves = new FastNoiseLite[Octaves.Length];
-        for (int i = 0; i < Octaves.Length; i++)
-        {
-            noiseOctaves[i] = new FastNoiseLite();
-            noiseOctaves[i].SetNoiseType(Octaves[i].NoiseType);
-            noiseOctaves[i].SetFrequency(Octaves[i].Frequency);
-
-        }
-
-        for (int i = 0; i < Octaves.Length; i++)
-        {
-            SumAmplitude += Octaves[i].Amplitude;
-        }
-    }
-
-    private ChunkData CreatePopulatedChunk(BlockType[] blocks, Vector3Int position, int activeBlockCount)
-    {
-        if (activeBlockCount > 0)
-        {
-            foreach (OreVeins ore in oreVeins)
-                ore.FillChunk(blocks, position);
-        }
-        return new ChunkData(blocks, position, activeBlockCount);
+        bool hasOreGenerator = TryGetComponent<OreGenerator>(out var oreGenerator);
+        OreVeins[] oreVeins = hasOreGenerator ? oreGenerator.CreateSnapshot() : Array.Empty<OreVeins>();
+        int worldSeed = hasOreGenerator ? oreGenerator.WorldSeed : DefaultWorldSeed;
+        snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, worldSeed, caveEntrance);
     }
 
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
     {
+        TerrainSnapshot terrain = snapshot;
+        var blocks = new BlockType[ChunkData.CountBloks];
+        float bottomY = chunkPosition.y;
+        float topY = (long)chunkPosition.y + (ChunkData.ChunkSize - 1);
 
-        if (chunkPosition.y  > (SumAmplitude + 1) )
+        // Snow can extend almost one block above the sampled height.
+        if (terrain.HighestSurfaceHeight - bottomY <= -1f)
+            return new ChunkData(blocks, chunkPosition, 0);
+
+        // Ground covers the four blocks immediately below the sampled height.
+        if (terrain.LowestSurfaceHeight - topY > 4f)
         {
-            var ChunkAir = new BlockType[ChunkData.CountBloks];
-            return new ChunkData(ChunkAir, chunkPosition, 0);
+            Array.Copy(solidChunkVoxelData, blocks, blocks.Length);
+            return CreatePopulatedChunk(terrain, blocks, chunkPosition, blocks.Length);
         }
 
-        if (chunkPosition.y  < (SumAmplitude + 1) * -1 && chunkPosition.y > MinHeight)
-        {
-            var solidVoxels = new BlockType[ChunkData.CountBloks];
-            Array.Copy(solidChunkVoxelData, solidVoxels, solidChunkVoxelData.Length);
-            return CreatePopulatedChunk(solidVoxels, chunkPosition, ChunkData.CountBloks);
-        }
-
-        float[,] worldHeightXZ = new float[ChunkData.ChunkSize, ChunkData.ChunkSize];
+        var worldHeights = new float[ChunkData.ChunkSize, ChunkData.ChunkSize];
         for (int localX = 0; localX < ChunkData.ChunkSize; localX++)
         {
-            float worldX = chunkPosition.x + localX;
-
+            float worldX = (long)chunkPosition.x + localX;
             for (int localZ = 0; localZ < ChunkData.ChunkSize; localZ++)
             {
-                float worldZ = chunkPosition.z + localZ;
-
-                worldHeightXZ[localX, localZ] = GetHeight(worldX, worldZ);
+                float worldZ = (long)chunkPosition.z + localZ;
+                worldHeights[localX, localZ] = terrain.GetHeight(worldX, worldZ);
             }
         }
 
-        int CountNotAir = ChunkData.CountBloks;
-        BlockType[] chunkBlocksData = new BlockType[ChunkData.CountBloks];
-        int index = -1;
+        int activeBlockCount = blocks.Length;
+        int index = 0;
         for (int localZ = 0; localZ < ChunkData.ChunkSize; localZ++)
+        for (int localY = 0; localY < ChunkData.ChunkSize; localY++)
         {
-            for (int localY = 0; localY < ChunkData.ChunkSize; localY++)
+            float worldY = (long)chunkPosition.y + localY;
+            for (int localX = 0; localX < ChunkData.ChunkSize; localX++, index++)
             {
-                float worldY = chunkPosition.y + localY;
-
-                for (int localX = 0; localX < ChunkData.ChunkSize; localX++)
-                {
-                    index++;
-                    float worldHeight = worldHeightXZ[localX, localZ];
-
-                    if (worldHeight > 32 && worldHeight - worldY > -1 && worldHeight - worldY < 0)
-                    {
-                        chunkBlocksData[index] = BlockType.Snow;
-
-                    }
-                    else if (worldHeight - worldY <= 1 && worldHeight - worldY > 0)
-                    {
-                        chunkBlocksData[index] = BlockType.Grass;
-
-                    }
-                    else if (worldHeight - worldY <= 4 && worldHeight - worldY > 0)
-                    {
-                        chunkBlocksData[index] = BlockType.Ground;
-
-                    }
-                    else if (worldY < worldHeight && worldY > MinHeight)
-                    {
-                        chunkBlocksData[index] = BlockType.Stone;
-
-                    }
-                    else if (worldY == MinHeight)
-                    {
-                        chunkBlocksData[index] = BlockType.Bedrock;
-                    }
-                    else
-                    {
-                        CountNotAir--;
-                        chunkBlocksData[index] = BlockType.Air;
-                    }
-                }
+                float worldHeight = worldHeights[localX, localZ];
+                float depth = worldHeight - worldY;
+                if (worldHeight > 32f && depth > -1f && depth < 0f)
+                    blocks[index] = BlockType.Snow;
+                else if (depth <= 1f && depth > 0f)
+                    blocks[index] = BlockType.Grass;
+                else if (depth <= 4f && depth > 0f)
+                    blocks[index] = BlockType.Ground;
+                else if (worldY < worldHeight)
+                    blocks[index] = BlockType.Stone;
+                else
+                    activeBlockCount--;
             }
         }
-        return CreatePopulatedChunk(chunkBlocksData, chunkPosition, CountNotAir);
+
+        return CreatePopulatedChunk(terrain, blocks, chunkPosition, activeBlockCount);
     }
 
-    private float GetHeight(float worldX, float worldZ)
+    private static ChunkData CreatePopulatedChunk(TerrainSnapshot terrain, BlockType[] blocks,
+        Vector3Int position, int activeBlockCount)
     {
-        float height = 0;
-        for (int i = 0; i < Octaves.Length; i++)
+        if (activeBlockCount > 0)
+            activeBlockCount = terrain.Caves.CarveChunk(blocks, position, activeBlockCount);
+
+        if (activeBlockCount > 0)
         {
-            float noise = noiseOctaves[i].GetNoise(worldX, worldZ);
-            height +=  noise * noise * Octaves[i].Amplitude / 2;
+            foreach (OreVeins ore in terrain.OreVeins)
+                ore.FillChunk(blocks, position);
         }
-        return height + BaseHeight;
+
+        return new ChunkData(blocks, position, activeBlockCount);
+    }
+
+    private sealed class TerrainSnapshot
+    {
+        internal readonly float LowestSurfaceHeight;
+        internal readonly float HighestSurfaceHeight;
+        internal readonly OreVeins[] OreVeins;
+        internal readonly CaveGenerator Caves;
+
+        private readonly float baseHeight;
+        private readonly (FastNoiseLite Noise, float Amplitude)[] octaves;
+
+        internal TerrainSnapshot(float baseHeight, NoiseOctaveSettings[] settings, OreVeins[] oreVeins,
+            int worldSeed, Vector2Int caveEntrance)
+        {
+            this.baseHeight = baseHeight;
+            OreVeins = oreVeins;
+            octaves = new (FastNoiseLite, float)[settings.Length];
+            float minOffset = 0f;
+            float maxOffset = 0f;
+            for (int i = 0; i < settings.Length; i++)
+            {
+                NoiseOctaveSettings octave = settings[i];
+                var noise = new FastNoiseLite();
+                noise.SetNoiseType(octave.NoiseType);
+                noise.SetFrequency(octave.Frequency);
+                octaves[i] = (noise, octave.Amplitude);
+
+                // Squared noise lies in [0, 1], so each signed octave only extends one bound.
+                float limit = octave.Amplitude / 2f;
+                minOffset += Math.Min(0f, limit);
+                maxOffset += Math.Max(0f, limit);
+            }
+            LowestSurfaceHeight = minOffset + baseHeight;
+            HighestSurfaceHeight = maxOffset + baseHeight;
+
+            int surfaceY = Mathf.CeilToInt(GetHeight(caveEntrance.x, caveEntrance.y));
+            Vector2Int approach = caveEntrance + CaveGenerator.ApproachOffset;
+            int approachSurfaceY = Mathf.CeilToInt(GetHeight(approach.x, approach.y));
+            Caves = new CaveGenerator(worldSeed, new Vector3Int(caveEntrance.x, surfaceY, caveEntrance.y),
+                approachSurfaceY);
+        }
+
+        internal float GetHeight(float worldX, float worldZ)
+        {
+            float height = 0f;
+            foreach (var octave in octaves)
+            {
+                float noise = octave.Noise.GetNoise(worldX, worldZ);
+                height += noise * noise * octave.Amplitude / 2f;
+            }
+            return height + baseHeight;
+        }
     }
 }
-
-
