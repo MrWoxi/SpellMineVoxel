@@ -19,19 +19,16 @@ public class PlayerStats : MonoBehaviour
     private Dictionary<StatTypes, int> CostStats = new();
 
 
-    [SerializeField] private float currentHp;
-    [SerializeField] private float maxHp;
-    [SerializeField] private float magicArmor;
-    [SerializeField] private float physicArmor;
-    [SerializeField] private float damage;
-    [SerializeField] private float speedAttackInSecond;
-    [SerializeField] private float radiusAttack;
-    [SerializeField] private float speedBulletInSecond;
+    [SerializeField] private float currentHp = 100;
+    [SerializeField] private float maxHp = 100;
+    [SerializeField] private float magicArmor = 0;
+    [SerializeField] private float physicArmor = 0;
+    [SerializeField] private float damage = 10;
+    [SerializeField] private float speedAttackInSecond = 1;
+    [SerializeField] private float radiusAttack = 3;
+    [SerializeField] private float speedBulletInSecond = 5;
     [SerializeField] private float multiplierShot = 1;
     [SerializeField] private float chanceMultiShot = 1;
-    [SerializeField] private float coinsForWave = 1;
-    [SerializeField] private float multiplierCoinsForWave = 1;
-    [SerializeField] private float multiplierCoinsForEnemy = 1;
     [SerializeField] private int sumCoins = 0;
 
     public int SumCoins
@@ -70,9 +67,7 @@ public class PlayerStats : MonoBehaviour
     public float SpeedBulletInSecond { get => speedBulletInSecond; set => speedBulletInSecond = value; }
     public float MultiShot{ get => multiplierShot; set => multiplierShot = value; }
     public float ChanceMultiShot { get => chanceMultiShot; set => chanceMultiShot = value; }
-    public float MultiplierCoinsForWave { get => multiplierCoinsForWave; set => multiplierCoinsForWave = value; }
-    public float MultiplierCoinsForEnemy { get => multiplierCoinsForEnemy; set => multiplierCoinsForEnemy = value; }
-    public float CoinsForWave { get => coinsForWave; set => coinsForWave = value; }
+
 
 
     private void OnEnable()
@@ -101,9 +96,6 @@ public class PlayerStats : MonoBehaviour
         Stats[StatTypes.SpeedBulletInSecond] = (() => SpeedBulletInSecond, v => SpeedBulletInSecond = v);
         Stats[StatTypes.MultiShot] = (() => MultiShot, v => MultiShot = v);
         Stats[StatTypes.ChanceMultiShot] = (() => ChanceMultiShot, v => ChanceMultiShot = v);
-        Stats[StatTypes.MultiplierCoinsForWave] = (() => MultiplierCoinsForWave, v => MultiplierCoinsForWave = v);
-        Stats[StatTypes.MultiplierCoinsForEnemy] = (() => MultiplierCoinsForEnemy, v => MultiplierCoinsForEnemy = v);
-        Stats[StatTypes.CoinsForWave] = (() => CoinsForWave, v => CoinsForWave = v);
 
         foreach(StatTypes t in  Stats.Keys)
         {
