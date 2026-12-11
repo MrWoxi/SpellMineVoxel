@@ -6,8 +6,6 @@ public class ExplosionParticles : MonoBehaviour
     public ParticleSystem ParticleFirePrefab;
     public ParticleSystem ParticleSmokePrefab;
 
-    public GameObject SoundPrefab;
-
     const float DefaultRadius = 10f;
     const float DefaultFireParticleCount = 5000f;
     const float DefaultSmokeParticleCount = 50f;
@@ -31,7 +29,13 @@ public class ExplosionParticles : MonoBehaviour
         float volume = 4f / 3f * Mathf.PI * Mathf.Pow(radius, 3);
         float surfaceArea = 4f * Mathf.PI * Mathf.Pow(radius, 2);
 
-        var sound = Instantiate(SoundPrefab, position, Quaternion.identity).GetComponent<AudioSource>();
+        bool isBigExplosion = radius > 4f; 
+        
+        if (SfxManager.Instance != null)
+        {
+            SfxManager.Instance.PlayExplosion(position, isBigExplosion);
+        }
+
         var fireParticles = Instantiate(ParticleFirePrefab, position, Quaternion.identity).GetComponent<ParticleSystem>();
         var smokeParticles = Instantiate(ParticleSmokePrefab, position, Quaternion.identity).GetComponent<ParticleSystem>();
 
@@ -46,7 +50,6 @@ public class ExplosionParticles : MonoBehaviour
 
         fireParticles.Play();
         smokeParticles.Play();
-        sound.Play();
 
         fireParticles.Emit(fireCount);
         smokeParticles.Emit(smokeCount);

@@ -22,6 +22,17 @@ public sealed class SettingsAudio : MonoBehaviour
         AudioListener.volume = master;
         musicVolume = music;
         effectsVolume = effects;
+        
+        var audioManager = AudioManager.Instance;
+        if (audioManager != null && audioManager.mixer != null)
+        {
+            float musicDb = music <= 0.0001f ? -80f : Mathf.Log10(music) * 20f;
+            float effectsDb = effects <= 0.0001f ? -80f : Mathf.Log10(effects) * 20f;
+            
+            audioManager.mixer.SetFloat("MusicVolume", musicDb);
+            audioManager.mixer.SetFloat("SFXVolume", effectsDb);
+        }
+
         VolumeChanged?.Invoke(music, effects);
     }
 
