@@ -17,16 +17,21 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     float SumAmplitude = 0;
     int MinHeight = -1 * 8 * 32;
     private FastNoiseLite[] noiseOctaves;
+    private OreVeins[] oreVeins = Array.Empty<OreVeins>();
 
     protected override void Awake()
     {
         base.Awake();
         if (Main != this) return;
+        for (int i = 0; i < solidChunkVoxelData.Length; i++)
+            solidChunkVoxelData[i] = BlockType.Stone;
         UpdateNoise();
     }
 
     public void UpdateNoise()
     {
+        oreVeins = TryGetComponent<OreGenerator>(out var oreGenerator)
+            ? oreGenerator.CreateSnapshot() : Array.Empty<OreVeins>();
         SumAmplitude = 0;
         noiseOctaves = new FastNoiseLite[Octaves.Length];
         for (int i = 0; i < Octaves.Length; i++)
@@ -43,10 +48,14 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         }
     }
 
-    private void Start()
+    private ChunkData CreatePopulatedChunk(BlockType[] blocks, Vector3Int position, int activeBlockCount)
     {
-        for (int i = 0; i < ChunkData.CountBloks; i++)
-            solidChunkVoxelData[i] = BlockType.Stone;
+        if (activeBlockCount > 0)
+        {
+            foreach (OreVeins ore in oreVeins)
+                ore.FillChunk(blocks, position);
+        }
+        return new ChunkData(blocks, position, activeBlockCount);
     }
 
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
@@ -62,7 +71,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         {
             var solidVoxels = new BlockType[ChunkData.CountBloks];
             Array.Copy(solidChunkVoxelData, solidVoxels, solidChunkVoxelData.Length);
-            return new ChunkData(solidVoxels, chunkPosition, ChunkData.CountBloks);
+            return CreatePopulatedChunk(solidVoxels, chunkPosition, ChunkData.CountBloks);
         }
 
         float[,] worldHeightXZ = new float[ChunkData.ChunkSize, ChunkData.ChunkSize];
@@ -124,7 +133,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
                 }
             }
         }
-        return new ChunkData(chunkBlocksData, chunkPosition, CountNotAir);
+        return CreatePopulatedChunk(chunkBlocksData, chunkPosition, CountNotAir);
     }
 
     private float GetHeight(float worldX, float worldZ)

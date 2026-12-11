@@ -23,16 +23,15 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float doubleTapThreshold = 0.25f;
 
     private Rigidbody rb;
+    private PlayerStats playerStats;
     private Vector2 moveInput;
     private Vector2 lookInput;          // ввод поворота, сохраняется между Update и FixedUpdate
     private bool jumpPressed;
     private bool sprintPressed;
 
-    private bool isGrounded;
     private bool isFlying = false;
 
     private float lastJumpTime = -10f;
-    private int jumpTapCount = 0;
 
     private float currentPitch = 0f;    // текущий угол наклона камеры (для надёжного ограничения)
     private const float MinPitch = -90f;
@@ -43,6 +42,7 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        playerStats = GetComponent<PlayerStats>();
         if (cameraTransform == null)
             cameraTransform = GetComponentInChildren<Camera>().transform;
 
@@ -76,13 +76,11 @@ public class PlayerController : MonoBehaviour
             if (timeSinceLastJump <= doubleTapThreshold)
             {
                 ToggleFlightMode();
-                jumpTapCount = 0;
             }
             else
             {
                 if (!isFlying)
                     jumpPressed = true;
-                jumpTapCount = 1;
             }
         }
 
@@ -94,13 +92,6 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Проверка земли
-        isGrounded = Physics.CheckSphere(
-            transform.position + Vector3.down * groundCheckDistance,
-            groundCheckRadius,
-            groundMask
-        );
-
         // Горизонтальный поворот тела через Rigidbody (корректно при интерполяции)
         if (Mathf.Abs(lookInput.x) > 0.01f)
         {
@@ -125,18 +116,36 @@ public class PlayerController : MonoBehaviour
         else
         {
             Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
-            Vector3 targetVelocity = moveDir * walkSpeed;
+            float speedMultiplier = playerStats != null ? playerStats.MoveSpeedMultiplier : 1f;
+            Vector3 targetVelocity = moveDir * (walkSpeed * speedMultiplier);
             targetVelocity.y = rb.linearVelocity.y;
 
             rb.linearVelocity = targetVelocity;
             rb.useGravity = true;
 
-            if (jumpPressed && isGrounded)
+            if (jumpPressed && IsGrounded())
             {
                 rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
-                jumpPressed = false;
             }
+            // Нажатие действительно только до ближайшего физического шага.
+            jumpPressed = false;
         }
+    }
+
+    private bool IsGrounded()
+    {
+        Collider[] groundHits = Physics.OverlapSphere(
+            transform.position + Vector3.down * groundCheckDistance,
+            groundCheckRadius,
+            groundMask,
+            QueryTriggerInteraction.Ignore
+        );
+        foreach (Collider hit in groundHits)
+        {
+            if (hit.attachedRigidbody != rb && !hit.transform.IsChildOf(transform))
+                return true;
+        }
+        return false;
     }
 
     private void ToggleFlightMode()

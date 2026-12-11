@@ -1,53 +1,141 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(PlayerStats))]
 public class PlayerWandInput : MonoBehaviour
 {
-    [SerializeField] WandAnimator wandAnimator;
+    [SerializeField] private WandAnimator wandAnimator;
 
-    InputSystem_Actions inputActions;
+    private InputSystem_Actions inputActions;
+    private PlayerStats stats;
+    private PlayerController controller;
+    private Rigidbody body;
+    private WandEffect wandEffect;
+    private Workshop workshop;
+    private UpgradeTree upgrades;
+    private WorkshopMenu menu;
+    private bool menuOpen;
+    private bool resumeController;
+    private bool resumeWandEffect;
+    private CursorLockMode previousCursorLock;
+    private bool previousCursorVisible;
 
     private void Awake()
     {
         inputActions = new InputSystem_Actions();
-        wandAnimator = GetComponentInChildren<WandAnimator>();
+        stats = GetComponent<PlayerStats>();
+        controller = GetComponent<PlayerController>();
+        body = GetComponent<Rigidbody>();
+        if (wandAnimator == null)
+            wandAnimator = GetComponentInChildren<WandAnimator>();
+        if (wandAnimator != null)
+            wandEffect = wandAnimator.GetComponent<WandEffect>();
+        upgrades = new UpgradeTree(stats);
     }
+
+    private void Start() => workshop = Workshop.Create(transform.position);
+
     private void OnEnable()
     {
-        inputActions.Enable();
         inputActions.Player.MouseLeft.performed += OnLeftClick;
         inputActions.Player.MouseRight.performed += OnRightClick;
         inputActions.Player.Interact.started += OnClickKeyE;
+        inputActions.Player.Enable();
+    }
 
+    private void Update()
+    {
+        bool nearby = workshop != null && workshop.CanInteract(stats);
+        if (menuOpen && (!nearby || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)))
+            CloseWorkshop();
+
+        if (nearby && menu == null)
+            menu = WorkshopMenu.Create(stats, workshop, upgrades, CloseWorkshop);
+        if (menu != null)
+            menu.SetHintVisible(nearby && !menuOpen);
     }
 
     private void OnDisable()
     {
-        inputActions.Disable();
         inputActions.Player.MouseLeft.performed -= OnLeftClick;
         inputActions.Player.MouseRight.performed -= OnRightClick;
         inputActions.Player.Interact.started -= OnClickKeyE;
-
+        inputActions.Player.Disable();
+        CloseWorkshop();
+        if (menu != null)
+            menu.SetHintVisible(false);
     }
+
+    private void OnDestroy()
+    {
+        if (menu != null)
+            Destroy(menu.gameObject);
+        if (workshop != null)
+            Destroy(workshop.gameObject);
+        inputActions.Dispose();
+    }
+
     private void OnLeftClick(InputAction.CallbackContext context)
     {
-        if (isActivePanelTree) return;
-        wandAnimator.OnAnimationLeft();
+        if (!menuOpen && wandAnimator != null)
+            wandAnimator.OnAnimationLeft();
     }
 
     private void OnRightClick(InputAction.CallbackContext context)
     {
-        if (isActivePanelTree) return;
-        wandAnimator.OnAnimationRight();
+        if (!menuOpen && wandAnimator != null)
+            wandAnimator.OnAnimationRight();
     }
 
-    [SerializeField] GameObject PanelTree;
-    bool isActivePanelTree = false;
     private void OnClickKeyE(InputAction.CallbackContext context)
     {
-        Debug.Log("Нажата клавиша E");
+        if (menuOpen)
+        {
+            CloseWorkshop();
+            return;
+        }
 
-        isActivePanelTree = !isActivePanelTree;
-        PanelTree.SetActive(isActivePanelTree);
+        if (workshop == null || !workshop.CanInteract(stats))
+            return;
+
+        if (menu == null)
+            menu = WorkshopMenu.Create(stats, workshop, upgrades, CloseWorkshop);
+        if (!menu.isActiveAndEnabled)
+            return;
+        menu.Show();
+        menuOpen = true;
+        previousCursorLock = Cursor.lockState;
+        previousCursorVisible = Cursor.visible;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        resumeController = controller != null && controller.enabled;
+        if (resumeController)
+        {
+            controller.enabled = false;
+            if (body != null && !body.isKinematic)
+                body.linearVelocity = body.useGravity ? Vector3.up * body.linearVelocity.y : Vector3.zero;
+        }
+
+        // A wand animation can already be in progress when the workshop opens.
+        resumeWandEffect = wandEffect != null && wandEffect.enabled;
+        if (resumeWandEffect)
+            wandEffect.enabled = false;
+    }
+
+    private void CloseWorkshop()
+    {
+        if (!menuOpen)
+            return;
+
+        menuOpen = false;
+        if (menu != null)
+            menu.Hide();
+        if (resumeController && controller != null)
+            controller.enabled = true;
+        if (resumeWandEffect && wandEffect != null)
+            wandEffect.enabled = true;
+        Cursor.lockState = previousCursorLock;
+        Cursor.visible = previousCursorVisible;
     }
 }

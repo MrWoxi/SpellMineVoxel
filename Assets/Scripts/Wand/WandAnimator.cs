@@ -9,6 +9,8 @@ public class WandAnimator : MonoBehaviour
     const string RightTrigger = "Right";
     const string LeftTrigger = "Left";
 
+    bool CanAnimate => animator != null && animator.isActiveAndEnabled && wandEffect != null && wandEffect.isActiveAndEnabled;
+
     private void Awake()
     {
         animator = GetComponent<Animator>();
@@ -16,20 +18,23 @@ public class WandAnimator : MonoBehaviour
     }
     public void OnAnimationLeft()
     {
-        animator.SetTrigger(LeftTrigger);
+        if (CanAnimate && wandEffect.CanUseLeft())
+            animator.SetTrigger(LeftTrigger);
     }
     public void AnimationEffectLeft()
     {
-        Instantiate(MagicAudioPrefab, transform.position, Quaternion.identity);
-        wandEffect.EffectLeft();
+        if (CanAnimate && wandEffect.TryEffectLeft() && MagicAudioPrefab != null)
+            Instantiate(MagicAudioPrefab, transform.position, Quaternion.identity);
     }
 
     public void OnAnimationRight()
     {
-        animator.SetTrigger(RightTrigger);
+        if (CanAnimate)
+            animator.SetTrigger(RightTrigger);
     }
     public void AnimationEffectRight()
     {
-        wandEffect.EffectRight();
+        if (CanAnimate)
+            wandEffect.EffectRight();
     }
 }

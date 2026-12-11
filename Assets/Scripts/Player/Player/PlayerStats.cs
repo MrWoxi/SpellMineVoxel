@@ -5,126 +5,300 @@ using UnityEngine;
 [DefaultExecutionOrder(-200)]
 public class PlayerStats : MonoBehaviour
 {
+    private const float DefaultMaxHp = 100f;
+    private const float DefaultMaxMana = 100f;
+    private const float DefaultManaRegenPerSecond = 15f;
+    private const float DefaultManaRegenDelay = 1f;
+    private const float DefaultSpeedAttackInSecond = 2f;
+    private const float DefaultRadiusAttack = 3f;
+    private const float DefaultSpeedBulletInSecond = 60f;
+    private const float DefaultMoveSpeedMultiplier = 1f;
 
     public static Transform PlayerTransform;
     public static PlayerStats MainPlayerStats;
 
     public event Action<float, float> HpUpdate;
+    public event Action<float, float> ManaUpdate;
     public event Action IsDied;
-    public event Action UpdateCost;
-
     public event Action<int> CountCoinsUpdate;
+    public event Action BlockCountsChanged;
 
-    private Dictionary<StatTypes, (Func<float>get, Action<float> set)> Stats = new();
-    private Dictionary<StatTypes, int> CostStats = new();
+    [SerializeField] private float currentHp = DefaultMaxHp;
+    [SerializeField] private float maxHp = DefaultMaxHp;
+    [SerializeField] private float currentMana = DefaultMaxMana;
+    [SerializeField] private float maxMana = DefaultMaxMana;
+    [SerializeField, Min(0f)] private float manaRegenPerSecond = DefaultManaRegenPerSecond;
+    [SerializeField, Min(0f)] private float manaRegenDelay = DefaultManaRegenDelay;
+    [SerializeField] private float speedAttackInSecond = DefaultSpeedAttackInSecond;
+    [SerializeField] private float radiusAttack = DefaultRadiusAttack;
+    [SerializeField] private float speedBulletInSecond = DefaultSpeedBulletInSecond;
+    [SerializeField, Min(0f)] private float moveSpeedMultiplier = DefaultMoveSpeedMultiplier;
+    [SerializeField] private int sumCoins;
 
+    private double manaRegenResumesAt;
+    private ChunkManager subscribedChunkManager;
+    private readonly Dictionary<BlockType, int> blockCounts = new Dictionary<BlockType, int>();
 
-    [SerializeField] private float currentHp;
-    [SerializeField] private float maxHp;
-    [SerializeField] private float magicArmor;
-    [SerializeField] private float physicArmor;
-    [SerializeField] private float damage;
-    [SerializeField] private float speedAttackInSecond;
-    [SerializeField] private float radiusAttack;
-    [SerializeField] private float speedBulletInSecond;
-    [SerializeField] private float multiplierShot = 1;
-    [SerializeField] private float chanceMultiShot = 1;
-    [SerializeField] private float coinsForWave = 1;
-    [SerializeField] private float multiplierCoinsForWave = 1;
-    [SerializeField] private float multiplierCoinsForEnemy = 1;
-    [SerializeField] private int sumCoins = 0;
+    public int GetBlockCount(BlockType type) => blockCounts.TryGetValue(type, out int count) ? count : 0;
 
     public int SumCoins
     {
-        get => sumCoins; set
+        get => sumCoins;
+        set
         {
-
-            sumCoins = value; CountCoinsUpdate?.Invoke(SumCoins);
+            sumCoins = value;
+            CountCoinsUpdate?.Invoke(sumCoins);
         }
     }
 
-    public float Hp { get => currentHp; set
+    internal bool TrySellBlocks(BlockType type, int amount, int unitPrice)
+    {
+        int available = GetBlockCount(type);
+        if (amount <= 0 || unitPrice <= 0 || amount > available) return false;
+
+        long nextCoins = sumCoins + (long)amount * unitPrice;
+        if (nextCoins > int.MaxValue) return false;
+
+        blockCounts[type] = available - amount;
+        sumCoins = (int)nextCoins;
+        BlockCountsChanged?.Invoke();
+        CountCoinsUpdate?.Invoke(sumCoins);
+        return true;
+    }
+
+    internal bool CanSpendResources(int coins, IReadOnlyDictionary<BlockType, int> materials)
+    {
+        if (coins < 0 || coins > sumCoins) return false;
+        if (materials == null) return true;
+
+        foreach (var entry in materials)
         {
-            if (value <= 0)
+            if (entry.Value < 0 || entry.Value > GetBlockCount(entry.Key)) return false;
+        }
+
+        return true;
+    }
+
+    internal bool TrySpendResources(int coins, IReadOnlyDictionary<BlockType, int> materials, Action onCommitted)
+    {
+        if (!CanSpendResources(coins, materials)) return false;
+
+        bool materialsChanged = false;
+        if (materials != null)
+        {
+            foreach (var entry in materials)
             {
-                currentHp = 0;
-                IsDied?.Invoke();
+                if (entry.Value == 0) continue;
+
+                blockCounts[entry.Key] = GetBlockCount(entry.Key) - entry.Value;
+                materialsChanged = true;
             }
-            else if (value >= MaxHp)
-            {
-                currentHp = MaxHp;
-            }
-            else
-            {
-                currentHp = value;
-            }
-            HpUpdate?.Invoke(Hp, MaxHp);
+        }
+
+        sumCoins -= coins;
+        onCommitted?.Invoke();
+        if (materialsChanged) BlockCountsChanged?.Invoke();
+        if (coins > 0) CountCoinsUpdate?.Invoke(sumCoins);
+        return true;
+    }
+
+    public float Hp
+    {
+        get => currentHp;
+        set
+        {
+            if (!float.IsFinite(value)) return;
+
+            float nextHp = Mathf.Clamp(value, 0f, maxHp);
+            if (nextHp == currentHp) return;
+
+            bool died = currentHp > 0f && nextHp == 0f;
+            currentHp = nextHp;
+            HpUpdate?.Invoke(currentHp, maxHp);
+            if (died) IsDied?.Invoke();
         }
     }
-    public float MaxHp { get => maxHp; set { maxHp = value; HpUpdate?.Invoke(Hp, MaxHp); }}
-    public float MagicArmor { get => magicArmor; set => magicArmor = value; }
-    public float PhysicArmor { get => physicArmor; set => physicArmor = value; }
-    public float Damage { get => damage; set => damage = value; }
-    public float SpeedAttackInSecond { get => speedAttackInSecond; set => speedAttackInSecond = value; }
-    public float RadiusAttack { get => radiusAttack; set => radiusAttack = value; }
-    public float SpeedBulletInSecond { get => speedBulletInSecond; set => speedBulletInSecond = value; }
-    public float MultiShot{ get => multiplierShot; set => multiplierShot = value; }
-    public float ChanceMultiShot { get => chanceMultiShot; set => chanceMultiShot = value; }
-    public float MultiplierCoinsForWave { get => multiplierCoinsForWave; set => multiplierCoinsForWave = value; }
-    public float MultiplierCoinsForEnemy { get => multiplierCoinsForEnemy; set => multiplierCoinsForEnemy = value; }
-    public float CoinsForWave { get => coinsForWave; set => coinsForWave = value; }
 
-
-    private void OnEnable()
+    public float MaxHp
     {
-        ChunkManager.Main.DestroedBlocks += AddCoins;
+        get => maxHp;
+        set
+        {
+            if (!IsPositive(value) || value == maxHp) return;
+
+            maxHp = value;
+            currentHp = Mathf.Min(currentHp, maxHp);
+            HpUpdate?.Invoke(currentHp, maxHp);
+        }
     }
-    private void OnDisable()
+
+    public float Mana
     {
-        ChunkManager.Main.DestroedBlocks -= AddCoins;
+        get => currentMana;
+        set
+        {
+            if (!float.IsFinite(value)) return;
+
+            float nextMana = Mathf.Clamp(value, 0f, maxMana);
+            if (nextMana < currentMana) PostponeManaRegen();
+            SetMana(nextMana);
+        }
+    }
+
+    public float MaxMana
+    {
+        get => maxMana;
+        set
+        {
+            if (!IsPositive(value) || value == maxMana) return;
+
+            maxMana = value;
+            currentMana = Mathf.Min(currentMana, maxMana);
+            ManaUpdate?.Invoke(currentMana, maxMana);
+        }
+    }
+
+    public float ManaRegenPerSecond
+    {
+        get => manaRegenPerSecond;
+        set { if (IsNonNegative(value)) manaRegenPerSecond = value; }
+    }
+
+    public float ManaRegenDelay
+    {
+        get => manaRegenDelay;
+        set { if (IsNonNegative(value)) manaRegenDelay = value; }
+    }
+
+    public float SpeedAttackInSecond
+    {
+        get => speedAttackInSecond;
+        set { if (IsPositive(value)) speedAttackInSecond = value; }
+    }
+
+    public float RadiusAttack
+    {
+        get => radiusAttack;
+        set { if (IsPositive(value)) radiusAttack = value; }
+    }
+
+    public float SpeedBulletInSecond
+    {
+        get => speedBulletInSecond;
+        set { if (IsPositive(value)) speedBulletInSecond = value; }
+    }
+
+    public float MoveSpeedMultiplier
+    {
+        get => moveSpeedMultiplier;
+        set { if (IsNonNegative(value)) moveSpeedMultiplier = value; }
+    }
+
+    public bool CanSpendMana(float amount) => IsNonNegative(amount) && amount <= currentMana;
+
+    public bool TrySpendMana(float amount)
+    {
+        if (!CanSpendMana(amount)) return false;
+        if (amount == 0f) return true;
+
+        PostponeManaRegen();
+        SetMana(currentMana - amount);
+        return true;
+    }
+
+    public void RestoreMana(float amount)
+    {
+        if (IsPositive(amount)) SetMana(Mathf.Min(maxMana, currentMana + amount));
     }
 
     private void Awake()
     {
-        PlayerTransform = transform;
+        InitializeResource(ref currentHp, ref maxHp, DefaultMaxHp);
+        InitializeResource(ref currentMana, ref maxMana, DefaultMaxMana);
+        if (!IsNonNegative(manaRegenPerSecond)) manaRegenPerSecond = DefaultManaRegenPerSecond;
+        if (!IsNonNegative(manaRegenDelay)) manaRegenDelay = DefaultManaRegenDelay;
+        if (!IsPositive(speedAttackInSecond)) speedAttackInSecond = DefaultSpeedAttackInSecond;
+        if (!IsPositive(radiusAttack)) radiusAttack = DefaultRadiusAttack;
+        if (!IsPositive(speedBulletInSecond)) speedBulletInSecond = DefaultSpeedBulletInSecond;
+        if (!IsNonNegative(moveSpeedMultiplier)) moveSpeedMultiplier = DefaultMoveSpeedMultiplier;
+
         MainPlayerStats = this;
+        PlayerTransform = transform;
     }
 
-    private void Start()
-    {
-        Stats[StatTypes.MaxHp] = (() => MaxHp, v => MaxHp = v);
-        Stats[StatTypes.MagicArmor] = (() => MagicArmor, v => MagicArmor = v);
-        Stats[StatTypes.PhysicArmor] = (() => PhysicArmor, v => PhysicArmor = v);
-        Stats[StatTypes.Damage] = (() => Damage, v => Damage = v);
-        Stats[StatTypes.SpeedAttackInSecond] = (() => SpeedAttackInSecond, v => SpeedAttackInSecond = v);
-        Stats[StatTypes.RadiusAttack] = (() => RadiusAttack, v => RadiusAttack = v);
-        Stats[StatTypes.SpeedBulletInSecond] = (() => SpeedBulletInSecond, v => SpeedBulletInSecond = v);
-        Stats[StatTypes.MultiShot] = (() => MultiShot, v => MultiShot = v);
-        Stats[StatTypes.ChanceMultiShot] = (() => ChanceMultiShot, v => ChanceMultiShot = v);
-        Stats[StatTypes.MultiplierCoinsForWave] = (() => MultiplierCoinsForWave, v => MultiplierCoinsForWave = v);
-        Stats[StatTypes.MultiplierCoinsForEnemy] = (() => MultiplierCoinsForEnemy, v => MultiplierCoinsForEnemy = v);
-        Stats[StatTypes.CoinsForWave] = (() => CoinsForWave, v => CoinsForWave = v);
+    private void OnEnable() => SubscribeToChunkManager(ChunkManager.Main);
 
-        foreach(StatTypes t in  Stats.Keys)
+    private void Update()
+    {
+        SubscribeToChunkManager(ChunkManager.Main);
+
+        if (currentMana >= maxMana || manaRegenPerSecond == 0f) return;
+
+        // A frame that crosses the delay contributes only the time after it.
+        double regenTime = Math.Min(Time.deltaTime, Time.timeAsDouble - manaRegenResumesAt);
+        if (regenTime > 0d)
         {
-            CostStats[t] = 1;
+            float recovery = (float)Math.Min(maxMana, manaRegenPerSecond * regenTime);
+            RestoreMana(recovery);
+        }
+    }
+
+    private void OnDisable() => SubscribeToChunkManager(null);
+
+    private void OnDestroy()
+    {
+        if (MainPlayerStats != this) return;
+
+        MainPlayerStats = null;
+        PlayerTransform = null;
+    }
+
+    private void SubscribeToChunkManager(ChunkManager manager)
+    {
+        if (ReferenceEquals(subscribedChunkManager, manager)) return;
+
+        // A destroyed Unity object can still have a managed event subscription.
+        if (!ReferenceEquals(subscribedChunkManager, null))
+            subscribedChunkManager.BlocksMined -= AddMinedBlocks;
+
+        subscribedChunkManager = manager;
+        if (subscribedChunkManager != null)
+            subscribedChunkManager.BlocksMined += AddMinedBlocks;
+    }
+
+    private void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks)
+    {
+        if (MainPlayerStats != this) return;
+
+        foreach (var entry in minedBlocks)
+            blockCounts[entry.Key] = GetBlockCount(entry.Key) + entry.Value;
+
+        BlockCountsChanged?.Invoke();
+    }
+
+    private void PostponeManaRegen() => manaRegenResumesAt = Time.timeAsDouble + manaRegenDelay;
+
+    private void SetMana(float value)
+    {
+        if (value == currentMana) return;
+
+        currentMana = value;
+        ManaUpdate?.Invoke(currentMana, maxMana);
+    }
+
+    private static void InitializeResource(ref float current, ref float maximum, float defaultMaximum)
+    {
+        if (!IsPositive(maximum))
+        {
+            maximum = defaultMaximum;
+            // The original scene stored zero for both health values.
+            if (current == 0f) current = maximum;
         }
 
-        CountCoinsUpdate?.Invoke(SumCoins);
-        HpUpdate?.Invoke(Hp, MaxHp);
+        current = float.IsFinite(current) ? Mathf.Clamp(current, 0f, maximum) : maximum;
     }
 
-    private void OnDrawGizmos()
-    {
-        Gizmos.color = Color.white;
-        Gizmos.DrawWireSphere(Vector3.zero,RadiusAttack);
-    }
+    private static bool IsPositive(float value) => float.IsFinite(value) && value > 0f;
 
-    private void AddCoins(int count) 
-    {
-        SumCoins += count;
-    }
-
-
+    private static bool IsNonNegative(float value) => float.IsFinite(value) && value >= 0f;
 }
-

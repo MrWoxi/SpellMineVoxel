@@ -14,20 +14,19 @@ public class ExplosionParticles : MonoBehaviour
 
     private FireBallData fireBallData;
 
-    private float radius;
     private float defaultVolume;
     private float defaultSurfaceArea;
 
     private void Awake()
     {
         fireBallData = GetComponent<FireBallData>();
-        radius = fireBallData.Radius;
         defaultVolume = 4f / 3f * Mathf.PI * Mathf.Pow(DefaultRadius, 3);
         defaultSurfaceArea = 4f * Mathf.PI * Mathf.Pow(DefaultRadius, 2);
     }
 
     public void CreateBoomParticle(Vector3 position, bool emitShards)
     {
+        float radius = fireBallData.Radius;
         float volume = 4f / 3f * Mathf.PI * Mathf.Pow(radius, 3);
         float surfaceArea = 4f * Mathf.PI * Mathf.Pow(radius, 2);
 

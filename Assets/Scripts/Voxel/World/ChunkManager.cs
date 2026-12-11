@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ public class ChunkManager : Singleton<ChunkManager>
     [SerializeField] private ChunkSpawner chunkSpawner;
 
     public Action<int> DestroedBlocks;
+    public event Action<IReadOnlyDictionary<BlockType, int>> BlocksMined;
 
     protected override void Awake()
     {   
@@ -62,7 +64,7 @@ public class ChunkManager : Singleton<ChunkManager>
             }
         }
 
-        var deleteTasks = new List<Task<(Vector3[] position, Vector4[] Collor, int countBloks)>>();
+        var deleteTasks = new List<Task<(Vector3[] positions, Vector4[] colors, int deleted, Dictionary<BlockType, int> blockCounts)>>();
         foreach (GameObject chunk in Chunks)
         {
             deleteTasks.Add(chunk.GetComponent<ChunkRendererAsync>().DeleteBlocksAsync(worldHitPoint , worldRadius));
@@ -72,33 +74,48 @@ public class ChunkManager : Singleton<ChunkManager>
         var results = await Task.WhenAll(deleteTasks);
 
         int total = 0;
-        for (int i = 0; i < results.Length; i++)
-            total += results[i].countBloks;
+        var blockCounts = new Dictionary<BlockType, int>();
+        foreach (var result in results)
+        {
+            total += result.deleted;
+            if (result.blockCounts == null) continue;
 
+            foreach (var entry in result.blockCounts)
+            {
+                blockCounts.TryGetValue(entry.Key, out int count);
+                blockCounts[entry.Key] = count + entry.Value;
+            }
+        }
 
         var allPositions = new Vector3[total];
         var allColors = new Vector4[total];
         int offset = 0;
-        for (int i = 0; i < results.Length; i++)
+        foreach (var result in results)
         {
-            Array.Copy(results[i].position, 0, allPositions, offset, results[i].countBloks);
-            Array.Copy(results[i].Collor, 0, allColors, offset, results[i].countBloks);
-            offset += results[i].countBloks;
+            Array.Copy(result.positions, 0, allPositions, offset, result.deleted);
+            Array.Copy(result.colors, 0, allColors, offset, result.deleted);
+            offset += result.deleted;
         }
 
-
-        particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, Forse);
-
-        for (int i = 0; i < results.Length; i++)
+        try
         {
-            DestroedBlocks?.Invoke(results[i].countBloks);
+            if (blockCounts.Count > 0)
+                BlocksMined?.Invoke(new ReadOnlyDictionary<BlockType, int>(blockCounts));
+
+            if (particleManager != null)
+                particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, Forse);
+
+            foreach (var result in results)
+                DestroedBlocks?.Invoke(result.deleted);
         }
-        var renderTasks = new List<Task>();
-        foreach(GameObject chunk in Chunks)
+        finally
         {
-            renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
+            var renderTasks = new List<Task>();
+            foreach (GameObject chunk in Chunks)
+                renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
+
+            await Task.WhenAll(renderTasks);
         }
-        await Task.WhenAll(renderTasks);
     }
 
     public async Task BuildBlocksInChunks(float worldRadius, Vector3 worldHitPoint)

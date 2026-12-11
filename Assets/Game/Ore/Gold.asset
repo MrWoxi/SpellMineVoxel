@@ -16,8 +16,8 @@ MonoBehaviour:
   SellSize: 16
   MinHeight: -100
   MaxHeight: -30
-  MinRadius: 2
-  MaxRadius: 4
+  MinRadius: 4
+  MaxRadius: 10
   Chance: 25
   PlotnostiOre: 0.25
   NoiseSettings:

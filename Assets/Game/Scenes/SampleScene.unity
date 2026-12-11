@@ -386,6 +386,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: WandDestroyed
       objectReference: {fileID: 0}
+    - target: {fileID: 7238111556456631117, guid: ad2e205f66371c04f98d9c1d4d1bad86, type: 3}
+      propertyPath: playerStats
+      value: 
+      objectReference: {fileID: 421867101}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1386,7 +1390,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerWandInput
   wandAnimator: {fileID: 0}
-  PanelTree: {fileID: 1396391709}
 --- !u!33 &421867099
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -1409,6 +1412,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUI
   coinsUI: {fileID: 1112584376}
   HpBar: {fileID: 0}
+  ManaBar: {fileID: 0}
 --- !u!114 &421867101
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1421,19 +1425,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0f3366cdf4cdf64c8e0a2eff70b56b8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
-  currentHp: 0
-  maxHp: 0
-  magicArmor: 0
-  physicArmor: 0
-  damage: 0
-  speedAttackInSecond: 0
-  radiusAttack: 0
-  speedBulletInSecond: 0
-  multiplierShot: 1
-  chanceMultiShot: 1
-  coinsForWave: 1
-  multiplierCoinsForWave: 1
-  multiplierCoinsForEnemy: 1
+  currentHp: 100
+  maxHp: 100
+  currentMana: 1000
+  maxMana: 1000
+  manaRegenPerSecond: 15
+  manaRegenDelay: 1
+  speedAttackInSecond: 1
+  radiusAttack: 3
+  speedBulletInSecond: 3
+  moveSpeedMultiplier: 1
   sumCoins: 0
 --- !u!1 &433917132
 GameObject:
@@ -2706,7 +2707,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1396391710
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2938,7 +2939,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1458769983
 MonoBehaviour:
   m_ObjectHideFlags: 0

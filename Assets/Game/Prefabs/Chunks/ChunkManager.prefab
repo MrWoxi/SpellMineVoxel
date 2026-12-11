@@ -92,6 +92,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8484d24ce7940974594ae0ad0037eac5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OreGenerator
+  ores:
+  - {fileID: 11400000, guid: f534beb534fc4f9fb9eb7559c29b69b3, type: 2}
+  - {fileID: 11400000, guid: dc3bf7b330f74dfaa14ada0296597e53, type: 2}
+  - {fileID: 11400000, guid: 47dc043255294ac48b0d15e10dc12a6b, type: 2}
+  - {fileID: 11400000, guid: 28416328226149e8bbb72ec4f0ca43e2, type: 2}
+  - {fileID: 11400000, guid: 47eb334e518d4cabb12b890c9de61fe5, type: 2}
+  - {fileID: 11400000, guid: b817834603864420bb0e6eeb59b075ac, type: 2}
+  - {fileID: 11400000, guid: c15880492aa044778c046ba074f999ee, type: 2}
+  - {fileID: 11400000, guid: 93eb40323ddc4b528ac1fd0612afee86, type: 2}
+  - {fileID: 11400000, guid: 4cb1719498fd416c91d8b0707ebe5151, type: 2}
+  - {fileID: 11400000, guid: c62f34e224c040638713aca5153f8e3a, type: 2}
+  - {fileID: 11400000, guid: 9d7ddce642684d7b8e77615dcd722ae8, type: 2}
+  - {fileID: 11400000, guid: 38b8238e600341a095764fb2b5fa55b2, type: 2}
+  worldSeed: 182
 --- !u!114 &299360310651370329
 MonoBehaviour:
   m_ObjectHideFlags: 0

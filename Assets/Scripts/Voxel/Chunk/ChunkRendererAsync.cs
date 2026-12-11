@@ -9,6 +9,7 @@ using static BlockTypeExtensions;
 public class ChunkRendererAsync : MonoBehaviour
 {
     private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim(Environment.ProcessorCount);
+    private readonly SemaphoreSlim chunkOperations = new SemaphoreSlim(1);
 
     [NonSerialized]
     public ChunkData chunkData = new ChunkData();
@@ -88,16 +89,18 @@ public class ChunkRendererAsync : MonoBehaviour
 
     public async Task RenderingMeshAsync()
     {
-        CacheNeighborChunks();
+        await chunkOperations.WaitAsync();
         await _semaphore.WaitAsync();
         try
         {
+            CacheNeighborChunks();
             ChunkMeshData data = await Task.Run(() => GenerateMeshData());
             ApplyMeshData(data); 
         }
         finally
         {
             _semaphore.Release();
+            chunkOperations.Release();
         }
 
     }
@@ -349,15 +352,18 @@ public class ChunkRendererAsync : MonoBehaviour
         tris.Add(vertexCount - 1);
         tris.Add(vertexCount - 2);
     }
-    public async Task<(Vector3[] position, Vector4[] Collor, int countBloks)> DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius)
+    public async Task<(Vector3[] positions, Vector4[] colors, int deleted, Dictionary<BlockType, int> blockCounts)>
+        DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius)
     {
-        if (chunkData.ActiveBlockCount == 0) return (Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0);
-
         Vector3 localPoint = transform.InverseTransformPoint(worldHitPoint);
+        await chunkOperations.WaitAsync();
         await _semaphore.WaitAsync();
         try
         {
-            return await Task.Run(() =>
+            if (chunkData.ActiveBlockCount == 0)
+                return (Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null);
+
+            return await Task.Run<(Vector3[], Vector4[], int, Dictionary<BlockType, int>)>(() =>
             {
                 Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
                 int radius = Mathf.CeilToInt(worldRadius);
@@ -376,6 +382,7 @@ public class ChunkRendererAsync : MonoBehaviour
                 int SizeResult = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
                 var positions = new Vector3[SizeResult];
                 var colors = new Vector4[SizeResult];
+                Dictionary<BlockType, int> blockCounts = null;
                 for (int z = minZ; z <= maxZ; z++)
                 {
                     for (int y = minY; y <= maxY; y++)
@@ -394,14 +401,21 @@ public class ChunkRendererAsync : MonoBehaviour
                             {
                                 index = GetIndex(x, y, z);
 
-                                if (chunkData.Blocks[index] != BlockType.Air && chunkData.Blocks[index] != BlockType.Bedrock)
+                                BlockType type = chunkData.Blocks[index];
+                                if (type != BlockType.Air && type != BlockType.Bedrock)
                                 {
 
                                     positions[deleted] = new Vector3(x, y, z) + chunkData.ChunkPosition + new Vector3(0.5f, 0.5f, 0.5f);
-                                    colors[deleted] = chunkData.Blocks[index].GetColor() / 255f;
+                                    colors[deleted] = type.GetColor() / 255f;
                                     chunkData.Blocks[index] = BlockType.Air;
 
                                     deleted++;
+                                    if (type != BlockType.Error)
+                                    {
+                                        blockCounts ??= new Dictionary<BlockType, int>();
+                                        blockCounts.TryGetValue(type, out int count);
+                                        blockCounts[type] = count + 1;
+                                    }
                                 }
 
                             }
@@ -410,22 +424,25 @@ public class ChunkRendererAsync : MonoBehaviour
                     }
                 }
                 chunkData.ActiveBlockCount -= deleted;
-                return (positions, colors, deleted);
+                return (positions, colors, deleted, blockCounts);
             });
         }
         finally
         {
             _semaphore.Release();
+            chunkOperations.Release();
         }
     }
 
     public async Task BuildBlocksAsync(Vector3 worldHitPoint, float worldRadius)
     {
-        if(chunkData.ActiveBlockCount == ChunkData.CountBloks) return;
         Vector3 localPoint = transform.InverseTransformPoint(worldHitPoint);
+        await chunkOperations.WaitAsync();
         await _semaphore.WaitAsync();
         try
         {
+            if (chunkData.ActiveBlockCount == ChunkData.CountBloks) return;
+
             await Task.Run(() =>{
                 
                 Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
@@ -486,6 +503,7 @@ public class ChunkRendererAsync : MonoBehaviour
         finally
         {
             _semaphore.Release();
+            chunkOperations.Release();
         }
     }
 

@@ -5,7 +5,7 @@ public class WandEffect : MonoBehaviour
     public Camera mainCamera;
     public Transform muzzle;
 
-    private void Awake()
+    protected virtual void Awake()
     {
         if (mainCamera == null)
         {
@@ -17,6 +17,14 @@ public class WandEffect : MonoBehaviour
             muzzle = transform;
         }
     }
+    public virtual bool CanUseLeft() => true;
+
+    public virtual bool TryEffectLeft()
+    {
+        EffectLeft();
+        return true;
+    }
+
     public virtual void EffectLeft()
     {
         Debug.Log("Базовый эффект ЛКМ");
