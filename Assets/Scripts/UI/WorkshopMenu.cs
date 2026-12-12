@@ -15,10 +15,12 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private static readonly Color Gold = new Color32(246, 200, 105, 255);
 
     private readonly Dictionary<BlockType, OreRow> oreRows = new();
-    private readonly List<SkillRow> skillRows = new();
+    private RectTransform counter;
+    private AstralSkillView astralTree;
+    private AstralOreProgress astralProgress;
+    private Button treeButton;
     private PlayerStats stats;
     private Workshop workshop;
-    private UpgradeTree upgrades;
     private Action requestClose;
     private Font font;
     private GameObject overlay;
@@ -27,13 +29,14 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private Text emptyOre;
     private bool subscribed;
 
-    internal static WorkshopMenu Create(PlayerStats stats, Workshop workshop, UpgradeTree upgrades, Action requestClose)
+    internal static WorkshopMenu Create(PlayerStats stats, Workshop workshop, Action requestClose)
     {
         var root = new GameObject("WorkshopCanvas", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
         var canvas = root.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 100;
+        // Above the gameplay HUD (100), below the pause canvas (500).
+        canvas.sortingOrder = 400;
         var scaler = root.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1200f, 800f);
@@ -42,7 +45,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
         var menu = root.AddComponent<WorkshopMenu>();
         menu.stats = stats;
         menu.workshop = workshop;
-        menu.upgrades = upgrades;
+        menu.astralProgress = new AstralOreProgress(stats, menu.CanPurchaseHere);
         menu.requestClose = requestClose;
         menu.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         menu.Build(root.GetComponent<RectTransform>());
@@ -63,9 +66,9 @@ internal sealed class WorkshopMenu : MonoBehaviour
         EnsureEventSystem();
         SetHintVisible(false);
         overlay.SetActive(true);
+        ShowCounter();
         stats.BlockCountsChanged += Refresh;
         stats.CountCoinsUpdate += OnCoinsChanged;
-        upgrades.Changed += Refresh;
         subscribed = true;
         Refresh();
     }
@@ -77,7 +80,6 @@ internal sealed class WorkshopMenu : MonoBehaviour
 
         stats.BlockCountsChanged -= Refresh;
         stats.CountCoinsUpdate -= OnCoinsChanged;
-        upgrades.Changed -= Refresh;
         subscribed = false;
         if (overlay != null)
             overlay.SetActive(false);
@@ -90,6 +92,31 @@ internal sealed class WorkshopMenu : MonoBehaviour
     }
 
     private void OnCoinsChanged(int value) => Refresh();
+
+    internal bool TryBackFromTree()
+    {
+        if (!subscribed || astralTree == null || !astralTree.gameObject.activeSelf) return false;
+        ShowCounter();
+        return true;
+    }
+
+    private void ShowCounter()
+    {
+        if (astralTree != null) astralTree.gameObject.SetActive(false);
+        counter.gameObject.SetActive(true);
+        EventSystem.current?.SetSelectedGameObject(treeButton.gameObject);
+    }
+
+    private void OpenTree()
+    {
+        if (!subscribed) return;
+        if (astralTree == null)
+            astralTree = AstralSkillView.Create((RectTransform)overlay.transform, astralProgress, ShowCounter);
+        counter.gameObject.SetActive(false);
+        astralTree.gameObject.SetActive(true);
+        astralTree.Refresh();
+        astralTree.Focus();
+    }
 
     private void Refresh()
     {
@@ -110,20 +137,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
         }
         emptyOre.gameObject.SetActive(!hasOre);
 
-        foreach (var row in skillRows)
-        {
-            var state = upgrades.GetPurchaseState(row.Data);
-            row.Button.interactable = state == UpgradePurchaseState.Available;
-            row.Status.text = state switch
-            {
-                UpgradePurchaseState.Available => "Доступно",
-                UpgradePurchaseState.Owned => "Куплено",
-                UpgradePurchaseState.Locked => "Закрыто",
-                UpgradePurchaseState.InsufficientResources => "Не хватает ресурсов",
-                _ => "Недоступно"
-            };
-            row.Status.color = state == UpgradePurchaseState.Owned ? Gold : Muted;
-        }
+        if (astralTree != null && astralTree.isActiveAndEnabled) astralTree.Refresh();
     }
 
     private void Build(RectTransform canvas)
@@ -143,6 +157,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
         AddImage(dim, new Color32(3, 10, 11, 219));
         overlay = dim.gameObject;
         var content = Rect("Workshop", dim);
+        counter = content;
         content.anchorMin = new Vector2(0.05f, 0.075f);
         content.anchorMax = new Vector2(0.95f, 0.925f);
         content.offsetMin = content.offsetMax = Vector2.zero;
@@ -170,6 +185,8 @@ internal sealed class WorkshopMenu : MonoBehaviour
         coins = Label("Coins", header, "", 21, Gold, FontStyle.Bold);
         coins.alignment = TextAnchor.MiddleRight;
         coins.gameObject.AddComponent<LayoutElement>().preferredWidth = 178f;
+        treeButton = ActionButton("OpenMiningTree", header, "Древо навыков", OpenTree, out _);
+        treeButton.gameObject.AddComponent<LayoutElement>().preferredWidth = 154f;
         var close = ActionButton("CloseWorkshop", header, "Закрыть", requestClose, out _);
         close.gameObject.AddComponent<LayoutElement>().preferredWidth = 112f;
 
@@ -189,12 +206,6 @@ internal sealed class WorkshopMenu : MonoBehaviour
         foreach (BlockType type in Workshop.OreTypes)
             BuildOreRow(saleList, type);
         emptyOre = Label("NoOre", saleList, "В рюкзаке пока нет руды для продажи.", 16, Muted);
-
-        var skillsList = ScrollColumn("Skills", columns, "Навыки", 3f);
-        foreach (UpgradeData data in upgrades.Definitions)
-            BuildSkillRow(skillsList, data);
-        if (skillRows.Count == 0)
-            Label("NoSkills", skillsList, "Навыки пока недоступны.", 16, Muted);
 
         overlay.SetActive(false);
     }
@@ -267,34 +278,6 @@ internal sealed class WorkshopMenu : MonoBehaviour
         oreRows.Add(type, new OreRow(row.gameObject, count, buttonText));
     }
 
-    private void BuildSkillRow(RectTransform parent, UpgradeData data)
-    {
-        var row = Rect("SkillRow_" + data.Id, parent);
-        var details = AddRowLayout(row);
-        Label("Title", details, data.Title, 19, Foreground, FontStyle.Bold);
-        Label("Effect", details, data.Description, 16, Muted);
-        Label("Price", details, FormatPrice(data), 15, Gold);
-        if (data.Prerequisites != null && data.Prerequisites.Length > 0)
-        {
-            var titles = new List<string>();
-            foreach (var requirement in data.Prerequisites)
-                if (requirement != null)
-                    titles.Add(requirement.Title);
-            if (titles.Count > 0)
-                Label("Prerequisites", details, $"Требуется: {string.Join(", ", titles)}", 15, Muted);
-        }
-
-        var action = Rect("Action", row);
-        var actionSize = action.gameObject.AddComponent<LayoutElement>();
-        actionSize.preferredWidth = 120f;
-        actionSize.flexibleWidth = 0f;
-        AddVerticalLayout(action, 5f).childAlignment = TextAnchor.MiddleCenter;
-        var button = ActionButton("Buy", action, "Купить", () => Purchase(data), out _);
-        button.gameObject.AddComponent<LayoutElement>().preferredHeight = 36f;
-        var status = Label("Status", action, "", 14, Muted);
-        status.alignment = TextAnchor.MiddleCenter;
-        skillRows.Add(new SkillRow(data, button, status));
-    }
 
     private RectTransform AddRowLayout(RectTransform row)
     {
@@ -321,11 +304,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
             workshop.TrySell(stats, type, stats.GetBlockCount(type));
     }
 
-    private void Purchase(UpgradeData data)
-    {
-        if (subscribed && workshop != null && workshop.CanInteract(stats))
-            upgrades.TryPurchase(data);
-    }
+    private bool CanPurchaseHere() => subscribed && workshop != null && workshop.CanInteract(stats);
 
     private void EnsureEventSystem()
     {
@@ -347,16 +326,6 @@ internal sealed class WorkshopMenu : MonoBehaviour
         module.enabled = true;
     }
 
-    private static string FormatPrice(UpgradeData data)
-    {
-        var costs = new List<string>();
-        if (data.CoinCost > 0)
-            costs.Add($"{data.CoinCost} мон.");
-        if (data.Resources != null)
-            foreach (var resource in data.Resources)
-                costs.Add($"{ResourceName(resource.Type)} ×{resource.Amount}");
-        return costs.Count == 0 ? "Бесплатно" : string.Join("  +  ", costs);
-    }
 
     private static string ResourceName(BlockType type) => type switch
     {
@@ -461,17 +430,4 @@ internal sealed class WorkshopMenu : MonoBehaviour
         }
     }
 
-    private sealed class SkillRow
-    {
-        internal readonly UpgradeData Data;
-        internal readonly Button Button;
-        internal readonly Text Status;
-
-        internal SkillRow(UpgradeData data, Button button, Text status)
-        {
-            Data = data;
-            Button = button;
-            Status = status;
-        }
-    }
 }

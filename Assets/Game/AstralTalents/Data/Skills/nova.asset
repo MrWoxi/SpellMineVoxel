@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 521d907c12d8c2e4b825d5eef02685c9, type: 3}
+  m_Name: nova
+  m_EditorClassIdentifier: Assembly-CSharp::AstralTalents.SkillDefinition
+  id: nova
+  displayName: "\u0421\u043E\u043B\u043D\u0435\u0447\u043D\u044B\u0439 \u0438\u0437\u043B\u043E\u043C"
+  branch: "\u041D\u0430\u0442\u0438\u0441\u043A"
+  description: "\u0422\u0440\u0435\u0442\u0438\u0439 \u043F\u043E\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u043D\u044B\u0439
+    \u0443\u0434\u0430\u0440 \u0441\u043E\u0437\u0434\u0430\u0451\u0442 \u0443\u0434\u0430\u0440\u043D\u0443\u044E
+    \u0432\u043E\u043B\u043D\u0443 \u0441 \u0443\u0440\u043E\u043D\u043E\u043C <b>25%</b>
+    \u043E\u0442 \u0441\u0438\u043B\u044B \u0430\u0442\u0430\u043A\u0438."
+  maxRank: 1
+  upgradeCosts: 01000000
+  position: {x: 7, y: 338}
+  isKeystone: 1
+  primaryParent: {fileID: 11400000, guid: 6c916a800ac937745b3ae596bb5a8b25, type: 2}
+  alternativeParents:
+  - {fileID: 11400000, guid: b78e28c7bd5564044b687667603af697, type: 2}
+  visual:
+    icon: {fileID: 21300000, guid: c46029b7ba19ae348a8044d4b500a612, type: 3}
+    face: {r: 0.8039216, g: 0.40784314, b: 0.23921569, a: 1}
+    ink: {r: 0.99215686, g: 0.79607844, b: 0.6901961, a: 1}
+    radius: 29
+    iconSize: 34

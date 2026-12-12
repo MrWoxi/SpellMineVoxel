@@ -1427,9 +1427,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2a0e0e85df35ca4fbf35e12a756de1e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUI
-  coinsUI: {fileID: 1112584376}
-  HpBar: {fileID: 0}
-  ManaBar: {fileID: 0}
+  hudFont: {fileID: 11400000, guid: 0c8c4dcc0b153454ba70049e5749f266, type: 2}
 --- !u!114 &421867101
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2324,7 +2322,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1112584372
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3061,7 +3059,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1488573988
 RectTransform:
   m_ObjectHideFlags: 0
