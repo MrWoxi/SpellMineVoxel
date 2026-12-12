@@ -7884,6 +7884,64 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2139751359}
   m_CullTransparentMesh: 1
+--- !u!1 &415768401
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 415768403}
+  - component: {fileID: 415768402}
+  m_Layer: 0
+  m_Name: EnemyEncounter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &415768402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 415768401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ded7e9dd4654a838a5d5bd16af73c85, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SpellMineVoxel.Enemies.EnemyEncounter
+  player: {fileID: 421867101}
+  spawnOrder:
+  - {fileID: 1002, guid: 1ded7e9dd4654a838a5d5bd16af73c81, type: 3}
+  - {fileID: 1581424433524018100, guid: aa9065f09c7e499458b2eb07cdff82f3, type: 3}
+  - {fileID: 1002, guid: 1ded7e9dd4654a838a5d5bd16af73c82, type: 3}
+  worldMask:
+    serializedVersion: 2
+    m_Bits: 1
+  minimumRadius: 9
+  maximumRadius: 16
+  despawnRadius: 36
+  maximumEnemies: 20
+  firstSpawnDelay: 7
+  spawnInterval: 9
+--- !u!4 &415768403
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 415768401}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -7899,3 +7957,4 @@ SceneRoots:
   - {fileID: 161606938}
   - {fileID: 1368963803}
   - {fileID: 443923588}
+  - {fileID: 415768403}

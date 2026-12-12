@@ -21,6 +21,7 @@ public class PauseMenuController : MonoBehaviour
 
     private SettingsController settings;
     private bool quitToDesktop;
+    private float previousTimeScale = 1f;
 
     public bool IsPaused { get; private set; }
 
@@ -44,6 +45,9 @@ public class PauseMenuController : MonoBehaviour
         if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame)
             return;
 
+        if (!IsPaused && playerWandInput != null && playerWandInput.ConsumeWorkshopEscape())
+            return;
+
         if (settingsPanel.activeSelf)
             settings.RequestBack();
         else if (exitDialog.activeSelf)
@@ -56,6 +60,13 @@ public class PauseMenuController : MonoBehaviour
 
     public void Pause()
     {
+        if (IsPaused)
+            return;
+
+        if (playerWandInput != null)
+            playerWandInput.CloseWorkshop();
+
+        previousTimeScale = Time.timeScale;
         IsPaused = true;
         Time.timeScale = 0f;
         SetGameplayInput(false);
@@ -69,7 +80,7 @@ public class PauseMenuController : MonoBehaviour
     public void Resume()
     {
         IsPaused = false;
-        Time.timeScale = 1f;
+        Time.timeScale = previousTimeScale;
         SetExitDialog(false);
         pausePanel.SetActive(false);
         settingsPanel.SetActive(false);
@@ -138,8 +149,8 @@ public class PauseMenuController : MonoBehaviour
     private void OnDestroy()
     {
         settings.BackRequested -= CloseSettings;
-        if (IsPaused)
-            Time.timeScale = 1f;
+        if (IsPaused && Time.timeScale == 0f)
+            Time.timeScale = previousTimeScale;
     }
 
     private void SetGameplayInput(bool enabled)

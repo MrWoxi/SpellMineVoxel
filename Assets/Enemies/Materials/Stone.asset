@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!28 &2800000
+Texture2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Stone
+  m_ImageContentsHash:
+    serializedVersion: 2
+    Hash: 00000000000000000000000000000000
+  m_IsAlphaChannelOptional: 0
+  serializedVersion: 4
+  m_Width: 64
+  m_Height: 1
+  m_CompleteImageSize: 256
+  m_MipsStripped: 0
+  m_TextureFormat: 4
+  m_MipCount: 1
+  m_IsReadable: 1
+  m_IsPreProcessed: 0
+  m_IgnoreMipmapLimit: 1
+  m_MipmapLimitGroupName: 
+  m_StreamingMipmaps: 0
+  m_StreamingMipmapsPriority: 0
+  m_VTOnly: 0
+  m_AlphaIsTransparency: 0
+  m_ImageCount: 1
+  m_TextureDimension: 2
+  m_TextureSettings:
+    serializedVersion: 2
+    m_FilterMode: 0
+    m_Aniso: 0
+    m_MipBias: 0
+    m_WrapU: 1
+    m_WrapV: 1
+    m_WrapW: 1
+  m_LightmapFormat: 0
+  m_ColorSpace: 0
+  m_PlatformBlob: 
+  image data: 256
+  _typelessdata: 2e222fff3e3546ff625565ff966c6cffab947aff694f62ff7f708aff9babb2ffc7dcd0ffffffffff6e2727ffb33831ffea4f36fff57d4affae2334ffe83b3bfffb6b1dfff79617fff9c22bff7a3045ff9e4539ffcd683dffe6904efffbb954ff4c3e24ff676633ffa2a947ffd5e04bfffbff86ff165a4cff239063ff1ebc73ff91db69ffcddf6cff313638ff374e4aff547e64ff92a984ffb2ba90ff0b5e65ff0b8a8fff0eaf9bff30e1b9ff8ff8e2ff323353ff484a77ff4d65b4ff4d9be6ff8fd3ffff45293fff6b3e75ff905ea9ffa884f3ffeaadedff753c54ffa24b6fffcf657fffed8099ff831c5dffc32454fff04f78fff68181fffca790fffdcbb0ff
+  m_StreamData:
+    serializedVersion: 2
+    offset: 0
+    size: 0
+    path: 

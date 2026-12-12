@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 529daec491a749458fcad789bfe9e99e, type: 3}
+  m_Name: Bomber
+  m_EditorClassIdentifier: Assembly-CSharp::SpellMineVoxel.Enemies.EnemyDefinition
+  kind: 2
+  health: 1
+  moveSpeed: 5.8
+  jumpHeight: 1.6
+  jumpDistance: 3.5
+  jumpCooldown: 0.6
+  attackRange: 2.2
+  attackInterval: 1
+  damage: 26
+  projectileSpeed: 18
+  arrowSpreadDegrees: 3
+  bomberFuseSeconds: 0.9
+  bomberBlastRadius: 3.5

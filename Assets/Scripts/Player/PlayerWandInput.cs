@@ -15,6 +15,8 @@ public class PlayerWandInput : MonoBehaviour
     private UpgradeTree upgrades;
     private WorkshopMenu menu;
     private bool menuOpen;
+    private int workshopClosedFrame = -1;
+    private float previousTimeScale;
     private bool resumeController;
     private bool resumeWandEffect;
     private CursorLockMode previousCursorLock;
@@ -95,7 +97,7 @@ public class PlayerWandInput : MonoBehaviour
             return;
         }
 
-        if (workshop == null || !workshop.CanInteract(stats))
+        if (Time.timeScale <= 0f || workshop == null || !workshop.CanInteract(stats))
             return;
 
         if (menu == null)
@@ -104,6 +106,8 @@ public class PlayerWandInput : MonoBehaviour
             return;
         menu.Show();
         menuOpen = true;
+        previousTimeScale = Time.timeScale;
+        Time.timeScale = 0f;
         previousCursorLock = Cursor.lockState;
         previousCursorVisible = Cursor.visible;
         Cursor.lockState = CursorLockMode.None;
@@ -123,12 +127,22 @@ public class PlayerWandInput : MonoBehaviour
             wandEffect.enabled = false;
     }
 
-    private void CloseWorkshop()
+    internal bool ConsumeWorkshopEscape()
+    {
+        CloseWorkshop();
+        // The workshop can also handle Escape in its own Update before the pause menu.
+        return workshopClosedFrame == Time.frameCount;
+    }
+
+    internal void CloseWorkshop()
     {
         if (!menuOpen)
             return;
 
         menuOpen = false;
+        workshopClosedFrame = Time.frameCount;
+        if (Time.timeScale == 0f)
+            Time.timeScale = previousTimeScale;
         if (menu != null)
             menu.Hide();
         if (resumeController && controller != null)
