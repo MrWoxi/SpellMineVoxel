@@ -8,15 +8,17 @@ using static BlockTypeExtensions;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
 public class ChunkRendererAsync : MonoBehaviour
 {
-    private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim(Environment.ProcessorCount);
+    internal static readonly int WorkerCount = Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
+    private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim(WorkerCount);
     private readonly SemaphoreSlim chunkOperations = new SemaphoreSlim(1);
 
     [NonSerialized]
     public ChunkData chunkData = new ChunkData();
 
-    ChunkData[,,] neighborChunkDatas = new ChunkData[3, 3, 3];
-
     Mesh chunkMesh;
+    private Task renderTask = Task.CompletedTask;
+    private BlockType[] renderedBlocks;
+    private BlockType[][] renderedNeighbors;
 
 
     private MeshFilter meshFilter;
@@ -35,40 +37,25 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void Awake()
     {
-        chunkMesh = new Mesh();
         meshFilter = GetComponent<MeshFilter>();
         meshRenderer = GetComponent<MeshRenderer>();
         meshCollider = GetComponent<MeshCollider>();
         parentChunks = GetComponentInParent<ChunkManager>();
+        DisableChunk();
     }
-    private void Start()
-    {
-        CacheNeighborChunks();
-        CountActiveBlocks();
-    }
-    private static readonly Vector3Int[] Directions = {
-    new Vector3Int( 1, 0, 0), new Vector3Int(-1, 0, 0),
-    new Vector3Int( 0, 1, 0), new Vector3Int( 0,-1, 0),
-    new Vector3Int( 0, 0, 1), new Vector3Int( 0, 0,-1)
-};
-    private void CacheNeighborChunks()
-    {
-        Vector3Int center = new Vector3Int(1, 1, 1);
-        foreach (Vector3Int position in Directions)
-        {
-            Vector3Int neighborOffset = center + position;
-            Vector3Int worldChunkPosition = chunkData.ChunkPosition + position * ChunkData.ChunkSize;
 
-            if (parentChunks.ChunksData.TryGetValue(worldChunkPosition, out ChunkData neighborChunkData))
-            {
-                neighborChunkDatas[neighborOffset.x, neighborOffset.y, neighborOffset.z] = neighborChunkData;
-            }
-            else
-            {
-                neighborChunkDatas[neighborOffset.x, neighborOffset.y, neighborOffset.z] = null;
-            }
-        }
+    private void OnDestroy()
+    {
+        if (chunkMesh != null) Destroy(chunkMesh);
     }
+
+    private BlockType[] GetNeighborBlocks(Vector3Int direction)
+    {
+        var origin = chunkData.ChunkPosition + direction * ChunkData.ChunkSize;
+        return parentChunks.ChunksData.TryGetValue(origin, out var neighbor)
+            ? Volatile.Read(ref neighbor.Blocks) : null;
+    }
+
     private void CountActiveBlocks()
     {
         if(chunkData.ActiveBlockCount != -1) return;
@@ -87,58 +74,160 @@ public class ChunkRendererAsync : MonoBehaviour
 
     
 
-    public async Task RenderingMeshAsync()
+    private T EditBlocks<T>(Func<BlockType[], (T result, bool changed)> edit)
     {
-        await chunkOperations.WaitAsync();
-        await _semaphore.WaitAsync();
-        try
+        lock (chunkData)
         {
-            if (this == null) return;
-            CacheNeighborChunks();
-            ChunkMeshData data = await Task.Run(() => GenerateMeshData());
-            if (this != null) ApplyMeshData(data);
+            CountActiveBlocks();
+            // Mesh workers can keep reading the previous array after an edit is published.
+            var blocks = (BlockType[])chunkData.Blocks.Clone();
+            var (result, changed) = edit(blocks);
+            if (changed)
+            {
+                chunkData.UpdateSolidFaces(blocks);
+                Volatile.Write(ref chunkData.Blocks, blocks);
+            }
+            return result;
         }
-        finally
-        {
-            _semaphore.Release();
-            chunkOperations.Release();
-        }
-
     }
-    private ChunkMeshData GenerateMeshData()
+
+    public Task RenderingMeshAsync()
+    {
+        if (renderTask.IsCompleted) renderTask = RenderLatestMeshAsync();
+        return renderTask;
+    }
+
+    private async Task RenderLatestMeshAsync()
+    {
+        while (this != null)
+        {
+            await _semaphore.WaitAsync();
+            try
+            {
+                if (this == null) return;
+                BlockType[] blocks;
+                int activeBlocks;
+                lock (chunkData)
+                {
+                    CountActiveBlocks();
+                    blocks = chunkData.Blocks;
+                    activeBlocks = chunkData.ActiveBlockCount;
+                }
+
+                var directions = ChunkManager.NeighborDirections;
+                var neighbors = new BlockType[directions.Length][];
+                for (int i = 0; i < directions.Length; i++) neighbors[i] = GetNeighborBlocks(directions[i]);
+
+                if (ReferenceEquals(blocks, renderedBlocks) && SameNeighborFaces(blocks, renderedNeighbors, neighbors))
+                {
+                    renderedNeighbors = neighbors;
+                    return;
+                }
+
+                var data = activeBlocks == 0 ? default : await Task.Run(() => GenerateMeshData(blocks, neighbors, activeBlocks));
+                if (this == null) return;
+
+                bool writesMesh = meshCollider.sharedMesh != null || data.Triangles?.Length > 0;
+                if (writesMesh)
+                {
+                    while (!ChunkSpawner.TryStartChunkWork())
+                    {
+                        await Awaitable.NextFrameAsync();
+                        if (this == null) return;
+                    }
+                }
+
+                if (!ReferenceEquals(blocks, Volatile.Read(ref chunkData.Blocks))) continue;
+
+                bool neighborsChanged = false;
+                for (int i = 0; i < directions.Length; i++)
+                {
+                    var current = GetNeighborBlocks(directions[i]);
+                    neighborsChanged |= !SameNeighborFace(blocks, neighbors[i], current, i);
+                    neighbors[i] = current;
+                }
+                if (neighborsChanged) continue;
+
+                if (writesMesh) ApplyMeshData(data);
+                renderedBlocks = blocks;
+                renderedNeighbors = neighbors;
+                return;
+            }
+            finally
+            {
+                _semaphore.Release();
+            }
+        }
+    }
+
+    private static bool SameNeighborFaces(BlockType[] blocks, BlockType[][] previous, BlockType[][] current)
+    {
+        for (int face = 0; face < current.Length; face++)
+            if (!SameNeighborFace(blocks, previous[face], current[face], face))
+                return false;
+        return true;
+    }
+
+    private static bool SameNeighborFace(BlockType[] blocks, BlockType[] previous, BlockType[] current, int face)
+    {
+        if (ReferenceEquals(previous, current)) return true;
+        for (int cell = 0; cell < ChunkData.ChunkSize * ChunkData.ChunkSize; cell++)
+        {
+            if (blocks[ChunkData.FaceIndex(face, cell)] == BlockType.Air) continue;
+            int index = ChunkData.FaceIndex(face ^ 1, cell);
+            bool wasAir = (previous?[index] ?? BlockType.Stone) == BlockType.Air;
+            bool isAir = (current?[index] ?? BlockType.Stone) == BlockType.Air;
+            if (wasAir != isAir) return false;
+        }
+        return true;
+    }
+
+    private ChunkMeshData GenerateMeshData(BlockType[] blocks, BlockType[][] neighbors, int activeBlocks)
     {
 
         List<Vector4> uv3s = new List<Vector4>();
         var verts = new List<Vector3>();
         var tris = new List<int>();
         var uvs = new List<Vector2>();
-        int activeBlocks = 0;
-
-        if (chunkData.ActiveBlockCount == 0)
+        if (activeBlocks == ChunkData.CountBloks)
         {
-            return new ChunkMeshData();
-        }
-        int index = -1;
-        for (int z = 0; z < ChunkData.ChunkSize; z++)
-        {
-            for (int y = 0; y < ChunkData.ChunkSize; y++)
+            for (int face = 0; face < neighbors.Length; face++)
             {
-                for (int x = 0; x < ChunkData.ChunkSize; x++)
+                for (int cell = 0; cell < ChunkData.ChunkSize * ChunkData.ChunkSize; cell++)
                 {
-                    index++;
-                    if (chunkData.Blocks[index] == BlockType.Air) { continue; }
-
-                    Vector3Int position = new Vector3Int(x, y, z);
-                    if (GetBlocksAtPosition(position + Right) == BlockType.Air) GenerateSideX_Right(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-                    if (GetBlocksAtPosition(position + Left) == BlockType.Air) GenerateSideX_Left(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-                    if (GetBlocksAtPosition(position + Up) == BlockType.Air) GenerateSideY_Up(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-                    if (GetBlocksAtPosition(position + Down) == BlockType.Air) GenerateSideY_Down(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-                    if (GetBlocksAtPosition(position + Forward) == BlockType.Air) GenerateSideZ_Forward(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-                    if (GetBlocksAtPosition(position + Back) == BlockType.Air) GenerateSideZ_Back(position, verts, tris, uvs, uv3s, chunkData.Blocks[index]);
-
-                    activeBlocks++;
-
+                    if ((neighbors[face]?[ChunkData.FaceIndex(face ^ 1, cell)] ?? BlockType.Stone) != BlockType.Air)
+                        continue;
+                    int index = ChunkData.FaceIndex(face, cell);
+                    XYZ(index, out int x, out int y, out int z);
+                    var position = new Vector3Int(x, y, z);
+                    var type = blocks[index];
+                    switch (face)
+                    {
+                        case 0: GenerateSideX_Right(position, verts, tris, uvs, uv3s, type); break;
+                        case 1: GenerateSideX_Left(position, verts, tris, uvs, uv3s, type); break;
+                        case 2: GenerateSideY_Up(position, verts, tris, uvs, uv3s, type); break;
+                        case 3: GenerateSideY_Down(position, verts, tris, uvs, uv3s, type); break;
+                        case 4: GenerateSideZ_Forward(position, verts, tris, uvs, uv3s, type); break;
+                        case 5: GenerateSideZ_Back(position, verts, tris, uvs, uv3s, type); break;
+                    }
                 }
+            }
+        }
+        else
+        {
+            for (int index = 0; index < blocks.Length; index++)
+            {
+                var type = blocks[index];
+                if (type == BlockType.Air) continue;
+
+                XYZ(index, out int x, out int y, out int z);
+                var position = new Vector3Int(x, y, z);
+                if (GetBlocksAtPosition(position + Right, blocks, neighbors) == BlockType.Air) GenerateSideX_Right(position, verts, tris, uvs, uv3s, type);
+                if (GetBlocksAtPosition(position + Left, blocks, neighbors) == BlockType.Air) GenerateSideX_Left(position, verts, tris, uvs, uv3s, type);
+                if (GetBlocksAtPosition(position + Up, blocks, neighbors) == BlockType.Air) GenerateSideY_Up(position, verts, tris, uvs, uv3s, type);
+                if (GetBlocksAtPosition(position + Down, blocks, neighbors) == BlockType.Air) GenerateSideY_Down(position, verts, tris, uvs, uv3s, type);
+                if (GetBlocksAtPosition(position + Forward, blocks, neighbors) == BlockType.Air) GenerateSideZ_Forward(position, verts, tris, uvs, uv3s, type);
+                if (GetBlocksAtPosition(position + Back, blocks, neighbors) == BlockType.Air) GenerateSideZ_Back(position, verts, tris, uvs, uv3s, type);
             }
         }
         ChunkMeshData chunkMeshData = new ChunkMeshData();
@@ -147,6 +236,12 @@ public class ChunkRendererAsync : MonoBehaviour
         chunkMeshData.UVs = uvs.ToArray();
         chunkMeshData.ActiveBlockCount = activeBlocks;
         chunkMeshData.UV3s = uv3s.ToArray();
+        chunkMeshData.Normals = new Vector3[verts.Count];
+        for (int i = 0; i < verts.Count; i += 4)
+        {
+            Vector3 normal = Vector3.Cross(verts[i + 1] - verts[i], verts[i + 2] - verts[i]);
+            for (int vertex = i; vertex < i + 4; vertex++) chunkMeshData.Normals[vertex] = normal;
+        }
 
         return chunkMeshData;
     }
@@ -163,90 +258,49 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void ApplyMeshData(ChunkMeshData data)
     {
+        if (chunkMesh != null)
+        {
+            meshCollider.sharedMesh = null;
+            chunkMesh.Clear();
+        }
 
-        if (data.ActiveBlockCount <= 0 || data.Triangles.Length <= 0)
+        if (data.Triangles == null || data.Triangles.Length == 0)
         {
             DisableChunk();
             return;
         }
 
-        meshRenderer.enabled = true;
-        meshCollider.enabled = true;
-
-        chunkMesh.Clear();
+        if (chunkMesh == null) chunkMesh = new Mesh();
         chunkMesh.indexFormat = data.Vertices.Length > ushort.MaxValue
             ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
         chunkMesh.vertices = data.Vertices;
-        chunkMesh.triangles = data.Triangles;
+        chunkMesh.SetTriangles(data.Triangles, 0, false);
         chunkMesh.uv = data.UVs;
         chunkMesh.SetUVs(2, data.UV3s);
-        chunkMesh.RecalculateNormals();
+        chunkMesh.normals = data.Normals;
         chunkMesh.bounds = new Bounds(
             ChunkData.ChunkSizeVector / 2,
             ChunkData.ChunkSizeVector);
         meshCollider.sharedMesh = chunkMesh;
-        meshFilter.mesh = chunkMesh;
+        meshFilter.sharedMesh = chunkMesh;
+        EnableChunk();
 
     }
 
 
 
-    private BlockType GetBlocksAtPosition(Vector3Int BlocksPosition)
+    private static BlockType GetBlocksAtPosition(Vector3Int position, BlockType[] blocks, BlockType[][] neighbors)
     {
-        int index = GetIndex(BlocksPosition);
+        const int size = ChunkData.ChunkSize;
+        const int mask = size - 1;
+        if (position.x >= size) blocks = neighbors[0];
+        else if (position.x < 0) blocks = neighbors[1];
+        else if (position.y >= size) blocks = neighbors[2];
+        else if (position.y < 0) blocks = neighbors[3];
+        else if (position.z >= size) blocks = neighbors[4];
+        else if (position.z < 0) blocks = neighbors[5];
 
-        if (BlocksPosition.x >= 0 && BlocksPosition.x < ChunkData.ChunkSize &&
-           BlocksPosition.y >= 0 && BlocksPosition.y < ChunkData.ChunkSize &&
-           BlocksPosition.z >= 0 && BlocksPosition.z < ChunkData.ChunkSize)
-        {
-
-            return chunkData.Blocks[index];
-        }
-        else
-        {
-            Vector3Int neighborOffset = new Vector3Int(1, 1, 1);
-            if (BlocksPosition.x < 0)
-            {
-                neighborOffset.x--;
-                BlocksPosition.x += ChunkData.ChunkSize;
-            }
-            else if (BlocksPosition.x >= ChunkData.ChunkSize)
-            {
-                neighborOffset.x++;
-                BlocksPosition.x -= ChunkData.ChunkSize;
-            }
-            else if (BlocksPosition.y < 0)
-            {
-                neighborOffset.y--;
-                BlocksPosition.y += ChunkData.ChunkSize;
-            }
-            else if (BlocksPosition.y >= ChunkData.ChunkSize)
-            {
-                neighborOffset.y++;
-                BlocksPosition.y -= ChunkData.ChunkSize;
-            }
-            else if (BlocksPosition.z < 0)
-            {
-                neighborOffset.z--;
-                BlocksPosition.z += ChunkData.ChunkSize;
-
-            }
-            else if (BlocksPosition.z >= ChunkData.ChunkSize)
-            {
-                neighborOffset.z++;
-                BlocksPosition.z -= ChunkData.ChunkSize;
-            }
-            var neighbor = neighborChunkDatas[neighborOffset.x, neighborOffset.y, neighborOffset.z];
-            int neighborIndex = GetIndex(BlocksPosition);
-
-            if (neighbor != null)
-            {
-                return neighbor.Blocks[neighborIndex];
-            }
-         
-
-            return BlockType.Grass;
-        }
+        return blocks?[GetIndex(position.x & mask, position.y & mask, position.z & mask)] ?? BlockType.Stone;
     }
 
 
@@ -363,11 +417,11 @@ public class ChunkRendererAsync : MonoBehaviour
         await _semaphore.WaitAsync();
         try
         {
-            if (chunkData.ActiveBlockCount == 0)
-                return (Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null);
-
-            return await Task.Run<(Vector3[], Vector4[], int, Dictionary<BlockType, int>)>(() =>
+            return await Task.Run(() => EditBlocks<(Vector3[], Vector4[], int, Dictionary<BlockType, int>)>(blocks =>
             {
+                if (chunkData.ActiveBlockCount == 0)
+                    return ((Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null), false);
+
                 Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
                 int radius = Mathf.CeilToInt(worldRadius);
 
@@ -404,13 +458,13 @@ public class ChunkRendererAsync : MonoBehaviour
                             {
                                 index = GetIndex(x, y, z);
 
-                                BlockType type = chunkData.Blocks[index];
+                                BlockType type = blocks[index];
                                 if (type != BlockType.Air && type != BlockType.Bedrock)
                                 {
 
                                     positions[deleted] = new Vector3(x, y, z) + chunkData.ChunkPosition + new Vector3(0.5f, 0.5f, 0.5f);
                                     colors[deleted] = type.GetColor() / 255f;
-                                    chunkData.Blocks[index] = BlockType.Air;
+                                    blocks[index] = BlockType.Air;
 
                                     deleted++;
                                     if (type != BlockType.Error)
@@ -427,8 +481,8 @@ public class ChunkRendererAsync : MonoBehaviour
                     }
                 }
                 chunkData.ActiveBlockCount -= deleted;
-                return (positions, colors, deleted, blockCounts);
-            });
+                return ((positions, colors, deleted, blockCounts), deleted > 0);
+            }));
         }
         finally
         {
@@ -444,10 +498,10 @@ public class ChunkRendererAsync : MonoBehaviour
         await _semaphore.WaitAsync();
         try
         {
-            if (chunkData.ActiveBlockCount == ChunkData.CountBloks) return;
+            await Task.Run(() => EditBlocks(blocks =>
+            {
+                if (chunkData.ActiveBlockCount == ChunkData.CountBloks) return (0, false);
 
-            await Task.Run(() =>{
-                
                 Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
                 int radius = Mathf.CeilToInt(worldRadius);
 
@@ -488,9 +542,9 @@ public class ChunkRendererAsync : MonoBehaviour
                             {
                                 index = GetIndex(x, y, z);
 
-                                if (chunkData.Blocks[index] == BlockType.Air)
+                                if (blocks[index] == BlockType.Air)
                                 {
-                                    chunkData.Blocks[index] = BlockType.Stone;
+                                    blocks[index] = BlockType.Stone;
                                     addBlocksCount += 1;
                                 }
 
@@ -500,8 +554,8 @@ public class ChunkRendererAsync : MonoBehaviour
                     }
                 }
                 chunkData.ActiveBlockCount += addBlocksCount;
-            });
-            return;
+                return (addBlocksCount, addBlocksCount > 0);
+            }));
         }
         finally
         {
@@ -510,7 +564,7 @@ public class ChunkRendererAsync : MonoBehaviour
         }
     }
 
-    public void SpawnOre(Vector3Int StartPositionStructure, OreData oreData)
+    public void SpawnOre(Vector3Int StartPositionStructure, OreData oreData) => EditBlocks(blocks =>
     {
         Vector3Int ChankWorldPosition = chunkData.ChunkPosition;
 
@@ -524,6 +578,7 @@ public class ChunkRendererAsync : MonoBehaviour
         int maxZ = System.Math.Min(ChunkData.ChunkSize, StartPositionStructure.z + oreData.Size_Z - ChankWorldPosition.z);
 
 
+        bool changed = false;
         int index_1;
         int index_2;
         for (int z = minZ; z < maxZ; z++)
@@ -534,16 +589,19 @@ public class ChunkRendererAsync : MonoBehaviour
                 {
                     index_1 = GetIndex(x, y, z);
                     index_2 = (ChankWorldPosition.x + x - StartPositionStructure.x) + (ChankWorldPosition.y + y - StartPositionStructure.y) * oreData.Size_X + (ChankWorldPosition.z + z - StartPositionStructure.z) * oreData.Size_X * oreData.Size_Y;
-                    if (oreData.Blocks[index_2] != BlockType.Air && chunkData.Blocks[index_1] == BlockType.Stone)
+                    if (oreData.Blocks[index_2] != BlockType.Air && blocks[index_1] == BlockType.Stone)
                     {
-                        chunkData.Blocks[index_1] = oreData.Blocks[index_2];
+                        blocks[index_1] = oreData.Blocks[index_2];
+                        changed = true;
                     }
 
                 }
             }
         }
-    }
-    public void ReplaceOnStructure(Vector3Int StartPositionStructure, ChunkDataObject ChunkDataObject)
+        return (changed, changed);
+    });
+
+    public void ReplaceOnStructure(Vector3Int StartPositionStructure, ChunkDataObject ChunkDataObject) => EditBlocks(blocks =>
     {
 
 
@@ -563,6 +621,7 @@ public class ChunkRendererAsync : MonoBehaviour
         int index_1;
         int index_2;
         int addBlocksCount = 0;
+        bool changed = false;
         for (int z = minZ; z < maxZ; z++)
         {
             for (int y = minY; y < maxY; y++)
@@ -571,25 +630,22 @@ public class ChunkRendererAsync : MonoBehaviour
                 {
                     index_1 = GetIndex(x, y, z);
                     index_2 = (ChankWorldPosition.x + x - StartPositionStructure.x) + (ChankWorldPosition.y + y - StartPositionStructure.y) * ChunkDataObject.Size_X + (ChankWorldPosition.z + z - StartPositionStructure.z) * ChunkDataObject.Size_X * ChunkDataObject.Size_Y;
-                    if (ChunkDataObject.Blocks[index_2] != BlockType.Air && chunkData.Blocks[index_1] != BlockType.Bedrock)
+                    if (ChunkDataObject.Blocks[index_2] != BlockType.Air && blocks[index_1] != BlockType.Bedrock)
                     {
-                        chunkData.Blocks[index_1] = ChunkDataObject.Blocks[index_2];
-
-
-                        if(chunkData.Blocks[index_1] == BlockType.Air)
-                        {
-                            addBlocksCount++;
-                        }
+                        if (blocks[index_1] == BlockType.Air) addBlocksCount++;
+                        blocks[index_1] = ChunkDataObject.Blocks[index_2];
+                        changed = true;
                     }
 
                 }
             }
         }
         chunkData.ActiveBlockCount += addBlocksCount;
+        return (addBlocksCount, changed);
 
-    }
+    });
 
-    public void AddStructure(Vector3Int StartPositionStructure, ChunkDataObject ChunkDataObject)
+    public void AddStructure(Vector3Int StartPositionStructure, ChunkDataObject ChunkDataObject) => EditBlocks(blocks =>
     {
 
 
@@ -619,9 +675,10 @@ public class ChunkRendererAsync : MonoBehaviour
 
 
                     index_2 = (ChankWorldPosition.x + x - StartPositionStructure.x) + (ChankWorldPosition.y + y - StartPositionStructure.y) * ChunkDataObject.Size_X + (ChankWorldPosition.z + z - StartPositionStructure.z) * ChunkDataObject.Size_X * ChunkDataObject.Size_Y;
-                    if (chunkData.Blocks[index_1] == BlockType.Air)
+                    var type = ChunkDataObject.Blocks[index_2];
+                    if (blocks[index_1] == BlockType.Air && type != BlockType.Air)
                     {
-                        chunkData.Blocks[index_1] = ChunkDataObject.Blocks[index_2];
+                        blocks[index_1] = type;
                         addBlocksCount++;
                     }
 
@@ -629,24 +686,27 @@ public class ChunkRendererAsync : MonoBehaviour
             }
         }
         chunkData.ActiveBlockCount += addBlocksCount;
+        return (addBlocksCount, addBlocksCount > 0);
 
-    }
+    });
 
     [ContextMenu("Test TestIsIsolait()")]
 
     public void TestIsIsolaitBloks()
     {
 
-        bool[] IsIsolit = TestIsIsolait.TestIsIsolate(chunkData);
-        int sum = 0;
-        for (int i = 0; i < IsIsolit.Length; i++) 
+        int sum = EditBlocks(blocks =>
         {
-            if (IsIsolit[i])
+            bool[] isolated = TestIsIsolait.TestIsIsolate(chunkData);
+            int changed = 0;
+            for (int i = 0; i < isolated.Length; i++)
             {
-                chunkData.Blocks[i] = BlockType.Snow;
-                sum++;
+                if (!isolated[i]) continue;
+                blocks[i] = BlockType.Snow;
+                changed++;
             }
-        }
+            return (changed, changed > 0);
+        });
 
         if(sum == 0) { return; }
 

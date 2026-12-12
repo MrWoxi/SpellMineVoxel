@@ -21,6 +21,29 @@ public class ChunkManager : Singleton<ChunkManager>
     public Action<int> DestroedBlocks;
     public event Action<IReadOnlyDictionary<BlockType, int>> BlocksMined;
 
+    internal static readonly Vector3Int[] NeighborDirections =
+    {
+        Vector3Int.right, Vector3Int.left, Vector3Int.up, Vector3Int.down,
+        Vector3Int.forward, Vector3Int.back
+    };
+
+    private Task RenderChunksAndNeighborsAsync(List<GameObject> chunks)
+    {
+        var positions = new HashSet<Vector3Int>();
+        foreach (var chunk in chunks)
+        {
+            if (chunk == null) continue;
+            var origin = chunk.GetComponent<ChunkRendererAsync>().chunkData.ChunkPosition;
+            positions.Add(origin);
+            foreach (var direction in NeighborDirections)
+                positions.Add(origin + direction * ChunkData.ChunkSize);
+        }
+
+        var tasks = new List<Task>(positions.Count);
+        foreach (var position in positions) tasks.Add(chunkSpawner.RefreshPreparedChunk(position));
+        return Task.WhenAll(tasks);
+    }
+
     protected override void Awake()
     {   
         base.Awake();
@@ -110,11 +133,7 @@ public class ChunkManager : Singleton<ChunkManager>
         }
         finally
         {
-            var renderTasks = new List<Task>();
-            foreach (GameObject chunk in Chunks)
-                renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
-
-            await Task.WhenAll(renderTasks);
+            await RenderChunksAndNeighborsAsync(Chunks);
         }
     }
 
@@ -147,12 +166,7 @@ public class ChunkManager : Singleton<ChunkManager>
         }
         await Task.WhenAll(buildTasks);
 
-        var renderTasks = new List<Task>();
-        foreach (GameObject chunk in Chunks)
-        {
-            renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
-        }
-        await Task.WhenAll(renderTasks);
+        await RenderChunksAndNeighborsAsync(Chunks);
     }
 
     public ChunkDataObject someStructureField;
@@ -182,10 +196,7 @@ public class ChunkManager : Singleton<ChunkManager>
             chunk.GetComponent<ChunkRendererAsync>().AddStructure(position, ChunkDataObject);
         }
 
-        foreach (var chunk in Chunks)
-        {
-            chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync();
-        }
+        _ = RenderChunksAndNeighborsAsync(Chunks);
 
     }
 
@@ -214,10 +225,7 @@ public class ChunkManager : Singleton<ChunkManager>
             chunk.GetComponent<ChunkRendererAsync>().ReplaceOnStructure(position, ChunkDataObject);
         }
 
-        foreach (var chunk in Chunks)
-        {
-            chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync();
-        }
+        _ = RenderChunksAndNeighborsAsync(Chunks);
 
     }
     public async Task SpawnOres(Vector3Int position, OreData oreData)
@@ -255,11 +263,6 @@ public class ChunkManager : Singleton<ChunkManager>
 
         await Task.WhenAll(updateDataTasks);
 
-        Task[] updateMeshTasks = new Task[Chunks.Count];
-        for (int i = 0; i < chunksRendererAsync.Length; i++)
-        {
-            ChunkRendererAsync chunkRendererAsync = chunksRendererAsync[i];
-            updateMeshTasks[i] = chunkRendererAsync.RenderingMeshAsync();
-        }
+        await RenderChunksAndNeighborsAsync(Chunks);
     }
 }

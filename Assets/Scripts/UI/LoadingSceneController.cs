@@ -1,12 +1,15 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 public class LoadingSceneController : MonoBehaviour
 {
+    private const float SceneActivationProgress = .9f;
+    private const float GameSceneLoadShare = .15f;
+    private const float FinalizingProgress = .99f;
+
     [SerializeField] private RectTransform wheel;
-    [SerializeField] private Image progress;
+    [SerializeField] private UnityEngine.UI.Image progress;
     [SerializeField, Min(.1f)] private float minimumDisplayTime = 0.7f;
     [SerializeField, Min(0f)] private float degreesPerSecond = 85f;
 
@@ -17,38 +20,63 @@ public class LoadingSceneController : MonoBehaviour
 
     private IEnumerator Start()
     {
-        bool enteringGame = SceneLoader.TargetScene == SceneLoader.GameScene;
+        string targetScene = SceneLoader.TargetScene;
+        bool enteringGame = targetScene == SceneLoader.GameScene;
+        GameObject loadingRoot = transform.root.gameObject;
         if (enteringGame)
         {
-            DontDestroyOnLoad(transform.root.gameObject);
+            DontDestroyOnLoad(loadingRoot);
             GetComponentInParent<Canvas>().sortingOrder = short.MaxValue;
         }
+
         progress.fillAmount = 0f;
+        float displayUntil = Time.unscaledTime + minimumDisplayTime;
         float fillRate = 1f / Mathf.Max(.1f, minimumDisplayTime);
-        AsyncOperation operation = SceneManager.LoadSceneAsync(SceneLoader.TargetScene);
-        operation.allowSceneActivation = false;
+        float sceneLoadShare = enteringGame ? GameSceneLoadShare : 1f;
 
-        while (true)
+        // Draw the loading screen before starting the next scene load.
+        yield return null;
+        AsyncOperation operation = SceneManager.LoadSceneAsync(targetScene);
+        operation.allowSceneActivation = enteringGame;
+
+        while (!operation.isDone)
         {
-            float loadProgress = Mathf.Clamp01(operation.progress / .9f);
-            // Scene loading can stall a frame. Keep the visual fill from jumping after that stall.
-            float step = fillRate * Mathf.Min(Time.unscaledDeltaTime, .05f);
-            progress.fillAmount = Mathf.MoveTowards(progress.fillAmount, loadProgress, step);
+            float loadProgress = Mathf.Clamp01(operation.progress / SceneActivationProgress);
+            AdvanceProgress(sceneLoadShare * loadProgress, fillRate);
 
-            // Display the completed ring for a frame before activating the next scene.
-            yield return null;
-            if (progress.fillAmount >= 1f)
-                break;
-        }
-
-        operation.allowSceneActivation = true;
-        yield return operation;
-        if (enteringGame)
-        {
-            while (SceneManager.GetActiveScene().name == SceneLoader.GameScene &&
-                   (ChunkSpawner.Main == null || !ChunkSpawner.Main.IsWorldReady))
+            if (!enteringGame && operation.progress >= SceneActivationProgress && Time.unscaledTime >= displayUntil)
+            {
+                progress.fillAmount = 1f;
                 yield return null;
-            Destroy(transform.root.gameObject);
+                operation.allowSceneActivation = true;
+                yield break;
+            }
+
+            yield return null;
         }
+
+        while (SceneManager.GetActiveScene().name == targetScene)
+        {
+            ChunkSpawner spawner = ChunkSpawner.Main;
+            if (spawner != null && spawner.IsWorldReady && Time.unscaledTime >= displayUntil)
+            {
+                progress.fillAmount = 1f;
+                yield return null;
+                break;
+            }
+
+            float worldProgress = spawner != null ? spawner.InitialLoadProgress : 0f;
+            AdvanceProgress(Mathf.Lerp(sceneLoadShare, FinalizingProgress, worldProgress), fillRate);
+            yield return null;
+        }
+
+        Destroy(loadingRoot);
+    }
+
+    private void AdvanceProgress(float target, float fillRate)
+    {
+        // Limit the visual step after a stalled frame.
+        float step = fillRate * Mathf.Min(Time.unscaledDeltaTime, .05f);
+        progress.fillAmount = Mathf.MoveTowards(progress.fillAmount, target, step);
     }
 }
