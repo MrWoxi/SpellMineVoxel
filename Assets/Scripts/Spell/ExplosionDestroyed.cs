@@ -6,9 +6,10 @@ public class ExplosionDestroyed : Explosion
 {
     private readonly HashSet<EnemyHealth> damaged = new();
 
-    public override void Explode()
+    public override void Explode() => ExplodeAt(transform.position);
+
+    public override void ExplodeAt(Vector3 point)
     {
-        Vector3 point = transform.position;
         Collider[] overlappedColliders = Physics.OverlapSphere(point, data.Radius);
         if (MainChunkManager != null)
         {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -93,9 +93,10 @@ public class ChunkRendererAsync : MonoBehaviour
         await _semaphore.WaitAsync();
         try
         {
+            if (this == null) return;
             CacheNeighborChunks();
             ChunkMeshData data = await Task.Run(() => GenerateMeshData());
-            ApplyMeshData(data); 
+            if (this != null) ApplyMeshData(data);
         }
         finally
         {
@@ -173,6 +174,8 @@ public class ChunkRendererAsync : MonoBehaviour
         meshCollider.enabled = true;
 
         chunkMesh.Clear();
+        chunkMesh.indexFormat = data.Vertices.Length > ushort.MaxValue
+            ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
         chunkMesh.vertices = data.Vertices;
         chunkMesh.triangles = data.Triangles;
         chunkMesh.uv = data.UVs;

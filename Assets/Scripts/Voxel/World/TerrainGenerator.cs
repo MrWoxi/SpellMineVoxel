@@ -36,6 +36,8 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, worldSeed, caveEntrance);
     }
 
+    public float GetSurfaceHeight(float x, float z) => snapshot.GetHeight(x, z);
+
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
     {
         TerrainSnapshot terrain = snapshot;

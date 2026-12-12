@@ -17,6 +17,12 @@ public class LoadingSceneController : MonoBehaviour
 
     private IEnumerator Start()
     {
+        bool enteringGame = SceneLoader.TargetScene == SceneLoader.GameScene;
+        if (enteringGame)
+        {
+            DontDestroyOnLoad(transform.root.gameObject);
+            GetComponentInParent<Canvas>().sortingOrder = short.MaxValue;
+        }
         progress.fillAmount = 0f;
         float fillRate = 1f / Mathf.Max(.1f, minimumDisplayTime);
         AsyncOperation operation = SceneManager.LoadSceneAsync(SceneLoader.TargetScene);
@@ -37,5 +43,12 @@ public class LoadingSceneController : MonoBehaviour
 
         operation.allowSceneActivation = true;
         yield return operation;
+        if (enteringGame)
+        {
+            while (SceneManager.GetActiveScene().name == SceneLoader.GameScene &&
+                   (ChunkSpawner.Main == null || !ChunkSpawner.Main.IsWorldReady))
+                yield return null;
+            Destroy(transform.root.gameObject);
+        }
     }
 }

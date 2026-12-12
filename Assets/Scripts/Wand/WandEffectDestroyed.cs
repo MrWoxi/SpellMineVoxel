@@ -57,7 +57,8 @@ public class WandEffectDestroyed : WandEffect
         FireBallData data = Instantiate(prefabData, spawnPosition, Quaternion.LookRotation(direction));
         data.Radius = playerStats.RadiusAttack;
         data.Speed = playerStats.SpeedBulletInSecond;
-        data.GetComponent<Rigidbody>().linearVelocity = direction * data.Speed;
+        var fireball = data.GetComponent<FireBallEffect>();
+        bool hitAtLaunch = fireball.TryGetLaunchImpact(mainCamera.transform.position, out var launchHit);
 
         // ManaUpdate listeners can synchronously call back into the wand.
         nextShotTime = Time.timeAsDouble + 1.0 / playerStats.SpeedAttackInSecond;
@@ -70,7 +71,15 @@ public class WandEffectDestroyed : WandEffect
         }
 
         activeFireBalls.RemoveAll(ball => ball == null);
-        activeFireBalls.Add(data.GetComponent<FireBallEffect>());
+        if (hitAtLaunch)
+        {
+            fireball.ExplodeAndDestroy(launchHit.point, true);
+        }
+        else
+        {
+            data.GetComponent<Rigidbody>().linearVelocity = direction * data.Speed;
+            activeFireBalls.Add(fireball);
+        }
         return true;
     }
 
