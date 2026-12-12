@@ -27,10 +27,16 @@ public class PauseMenuController : MonoBehaviour
 
     private void Awake()
     {
+        // The chunk spawner can deactivate the player before the pause menu initializes.
+        if (playerController == null && playerWandInput != null)
+            playerController = playerWandInput.GetComponent<PlayerController>();
         if (playerController == null)
-            playerController = FindAnyObjectByType<PlayerController>();
+            playerController = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
+
+        if (playerWandInput == null && playerController != null)
+            playerWandInput = playerController.GetComponent<PlayerWandInput>();
         if (playerWandInput == null)
-            playerWandInput = FindAnyObjectByType<PlayerWandInput>();
+            playerWandInput = FindAnyObjectByType<PlayerWandInput>(FindObjectsInactive.Include);
 
         settings = settingsPanel.GetComponent<SettingsController>();
         settings.BackRequested += CloseSettings;
@@ -60,7 +66,8 @@ public class PauseMenuController : MonoBehaviour
 
     public void Pause()
     {
-        if (IsPaused || (playerController != null && !playerController.CanAcceptInput))
+        if (IsPaused || (playerController != null &&
+            (!playerController.gameObject.activeInHierarchy || !playerController.CanAcceptInput)))
             return;
 
         if (playerWandInput != null)

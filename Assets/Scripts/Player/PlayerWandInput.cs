@@ -20,8 +20,6 @@ public class PlayerWandInput : MonoBehaviour
     private bool resumeWandEffect;
     private bool deathLocked;
     private bool resumeWandAfterDeath;
-    private CursorLockMode previousCursorLock;
-    private bool previousCursorVisible;
     private bool IsAlive => !deathLocked && stats != null && stats.Hp > 0f;
 
     private void Awake()
@@ -113,8 +111,6 @@ public class PlayerWandInput : MonoBehaviour
         menuOpen = true;
         previousTimeScale = Time.timeScale;
         Time.timeScale = 0f;
-        previousCursorLock = Cursor.lockState;
-        previousCursorVisible = Cursor.visible;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
@@ -180,7 +176,7 @@ public class PlayerWandInput : MonoBehaviour
             controller.enabled = true;
         if (resumeWandEffect && wandEffect != null)
             wandEffect.enabled = true;
-        Cursor.lockState = previousCursorLock;
-        Cursor.visible = previousCursorVisible;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 }

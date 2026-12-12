@@ -142,7 +142,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChankManager
   ChunkPrefab: {fileID: 494133064943186793, guid: c41a7ac39e3b14c46b3a92f5f82ba51c, type: 3}
-  MovingObjectPrefab: {fileID: 0}
   particleManager: {fileID: 0}
   chunkSpawner: {fileID: 2992873168171678172}
-  someStructureField: {fileID: 11400000, guid: 9fe8384ebe222ab47a9c514696164a8e, type: 2}

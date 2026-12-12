@@ -13,7 +13,6 @@ public class ChunkManager : Singleton<ChunkManager>
     [NonSerialized] public Dictionary<Vector3Int, bool> ChunksIsActive = new Dictionary<Vector3Int, bool>();
 
     public GameObject ChunkPrefab;
-    public GameObject MovingObjectPrefab;
     public ParticleManager particleManager;
 
     [SerializeField] private ChunkSpawner chunkSpawner;
@@ -198,10 +197,6 @@ public class ChunkManager : Singleton<ChunkManager>
 
         await RenderChunksAndNeighborsAsync(Chunks);
     }
-
-    public ChunkDataObject someStructureField;
-
-
 
     public void AddStructure(Vector3Int position, ChunkDataObject ChunkDataObject)
     {

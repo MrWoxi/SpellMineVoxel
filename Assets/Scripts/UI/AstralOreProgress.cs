@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using static BlockType;
 
-// Session-only progression for the Astral tree. Existing workshop upgrades are separate.
+// Session-only progression for the Astral tree.
 internal sealed class AstralOreProgress
 {
     internal enum State
