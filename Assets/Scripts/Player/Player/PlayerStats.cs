@@ -46,8 +46,8 @@ public class PlayerStats : MonoBehaviour
     [SerializeField] private int sumCoins;
 
     private double manaRegenResumesAt;
-    private ChunkManager subscribedChunkManager;
     private readonly Dictionary<BlockType, int> blockCounts = new Dictionary<BlockType, int>();
+    internal int LifeVersion { get; private set; }
 
     public int GetBlockCount(BlockType type) => blockCounts.TryGetValue(type, out int count) ? count : 0;
 
@@ -124,6 +124,7 @@ public class PlayerStats : MonoBehaviour
 
             bool died = currentHp > 0f && nextHp == 0f;
             currentHp = nextHp;
+            if (died) LoseCarriedOreAndCoins();
             HpUpdate?.Invoke(currentHp, maxHp);
             if (died) IsDied?.Invoke();
         }
@@ -288,12 +289,8 @@ public class PlayerStats : MonoBehaviour
         PlayerTransform = transform;
     }
 
-    private void OnEnable() => SubscribeToChunkManager(ChunkManager.Main);
-
     private void Update()
     {
-        SubscribeToChunkManager(ChunkManager.Main);
-
         if (currentMana >= maxMana || manaRegenPerSecond == 0f) return;
 
         // A frame that crosses the delay contributes only the time after it.
@@ -305,8 +302,6 @@ public class PlayerStats : MonoBehaviour
         }
     }
 
-    private void OnDisable() => SubscribeToChunkManager(null);
-
     private void OnDestroy()
     {
         if (MainPlayerStats != this) return;
@@ -315,22 +310,24 @@ public class PlayerStats : MonoBehaviour
         PlayerTransform = null;
     }
 
-    private void SubscribeToChunkManager(ChunkManager manager)
+    private void LoseCarriedOreAndCoins()
     {
-        if (ReferenceEquals(subscribedChunkManager, manager)) return;
-
-        // A destroyed Unity object can still have a managed event subscription.
-        if (!ReferenceEquals(subscribedChunkManager, null))
-            subscribedChunkManager.BlocksMined -= AddMinedBlocks;
-
-        subscribedChunkManager = manager;
-        if (subscribedChunkManager != null)
-            subscribedChunkManager.BlocksMined += AddMinedBlocks;
+        LifeVersion++;
+        bool oreChanged = false;
+        foreach (BlockType type in Workshop.OreTypes)
+            oreChanged |= blockCounts.Remove(type);
+        bool coinsChanged = sumCoins != 0;
+        sumCoins = 0;
+        if (oreChanged) BlockCountsChanged?.Invoke();
+        if (coinsChanged) CountCoinsUpdate?.Invoke(sumCoins);
     }
 
-    private void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks)
+    internal bool CanReceiveMiningRewards(int lifeVersion) =>
+        isActiveAndEnabled && currentHp > 0f && lifeVersion == LifeVersion;
+
+    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, int lifeVersion)
     {
-        if (MainPlayerStats != this) return;
+        if (!CanReceiveMiningRewards(lifeVersion)) return;
 
         foreach (var entry in minedBlocks)
             blockCounts[entry.Key] = GetBlockCount(entry.Key) + entry.Value;

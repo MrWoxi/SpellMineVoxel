@@ -60,7 +60,7 @@ public class PauseMenuController : MonoBehaviour
 
     public void Pause()
     {
-        if (IsPaused)
+        if (IsPaused || (playerController != null && !playerController.CanAcceptInput))
             return;
 
         if (playerWandInput != null)

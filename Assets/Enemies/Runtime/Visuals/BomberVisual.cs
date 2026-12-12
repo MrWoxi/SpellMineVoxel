@@ -59,6 +59,12 @@ namespace SpellMineVoxel.Enemies
             CancelWarning();
         }
 
+        internal void Extinguish()
+        {
+            CancelWarning();
+            if (ember != null) ember.gameObject.SetActive(false);
+        }
+
         private void LateUpdate()
         {
             if (!armed)

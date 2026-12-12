@@ -42,7 +42,23 @@ public class ChunkManager : Singleton<ChunkManager>
         }
         return null;
     }
-    public async Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse)
+    public Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse)
+    {
+        PlayerStats miner = PlayerStats.MainPlayerStats;
+        return DestroyBlocksInChunks(worldRadius, worldHitPoint, Forse, miner, miner != null ? miner.LifeVersion : 0);
+    }
+
+    internal Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float force,
+        PlayerStats miner, int miningLife) =>
+        RemoveBlocks(worldRadius, worldHitPoint, force, playerMining: true, miner, miningLife);
+
+    public Task DestroyBlocksFromEnemyBlast(float worldRadius, Vector3 worldHitPoint) =>
+        worldRadius > 0 && float.IsFinite(worldRadius)
+            ? RemoveBlocks(worldRadius, worldHitPoint, 0, playerMining: false)
+            : Task.CompletedTask;
+
+    private async Task RemoveBlocks(float worldRadius, Vector3 worldHitPoint, float force, bool playerMining,
+        PlayerStats miner = null, int miningLife = 0)
     {
         Vector3Int centerChunk = Vector3Int.FloorToInt(worldHitPoint);
         int chunkRadius = Mathf.CeilToInt(worldRadius);
@@ -57,9 +73,11 @@ public class ChunkManager : Singleton<ChunkManager>
                     Vector3Int positionChank = new Vector3Int(x, y, z);
                     if(!ChunksGameObject.TryGetValue(positionChank, out GameObject chunk))
                     {
+                        if (!playerMining) continue;
                         chunkSpawner.SpawnChunk(positionChank);
+                        chunk = ChunksGameObject[positionChank];
                     }
-                    Chunks.Add(ChunksGameObject[positionChank]); 
+                    if (chunk != null) Chunks.Add(chunk);
                 }
             }
         }
@@ -71,52 +89,64 @@ public class ChunkManager : Singleton<ChunkManager>
         }
 
 
-        var results = await Task.WhenAll(deleteTasks);
-
-        int total = 0;
-        var blockCounts = new Dictionary<BlockType, int>();
-        foreach (var result in results)
-        {
-            total += result.deleted;
-            if (result.blockCounts == null) continue;
-
-            foreach (var entry in result.blockCounts)
-            {
-                blockCounts.TryGetValue(entry.Key, out int count);
-                blockCounts[entry.Key] = count + entry.Value;
-            }
-        }
-
-        var allPositions = new Vector3[total];
-        var allColors = new Vector4[total];
-        int offset = 0;
-        foreach (var result in results)
-        {
-            Array.Copy(result.positions, 0, allPositions, offset, result.deleted);
-            Array.Copy(result.colors, 0, allColors, offset, result.deleted);
-            offset += result.deleted;
-        }
-
         try
         {
-            if (blockCounts.Count > 0)
-                BlocksMined?.Invoke(new ReadOnlyDictionary<BlockType, int>(blockCounts));
+            var results = await Task.WhenAll(deleteTasks);
+            if (!playerMining) return;
+
+            int total = 0;
+            var blockCounts = new Dictionary<BlockType, int>();
+            foreach (var result in results)
+            {
+                total += result.deleted;
+                if (result.blockCounts == null) continue;
+
+                foreach (var entry in result.blockCounts)
+                {
+                    blockCounts.TryGetValue(entry.Key, out int count);
+                    blockCounts[entry.Key] = count + entry.Value;
+                }
+            }
+
+            if (blockCounts.Count > 0 && CanPublishMining(miner, miningLife))
+            {
+                var rewards = new ReadOnlyDictionary<BlockType, int>(blockCounts);
+                if (miner != null) miner.AddMinedBlocks(rewards, miningLife);
+                if (CanPublishMining(miner, miningLife)) BlocksMined?.Invoke(rewards);
+            }
 
             if (particleManager != null)
-                particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, Forse);
+            {
+                var allPositions = new Vector3[total];
+                var allColors = new Vector4[total];
+                int offset = 0;
+                foreach (var result in results)
+                {
+                    Array.Copy(result.positions, 0, allPositions, offset, result.deleted);
+                    Array.Copy(result.colors, 0, allColors, offset, result.deleted);
+                    offset += result.deleted;
+                }
+                particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, force);
+            }
 
             foreach (var result in results)
+            {
+                if (!CanPublishMining(miner, miningLife)) break;
                 DestroedBlocks?.Invoke(result.deleted);
+            }
         }
         finally
         {
             var renderTasks = new List<Task>();
             foreach (GameObject chunk in Chunks)
-                renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
+                if (chunk != null) renderTasks.Add(chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync());
 
             await Task.WhenAll(renderTasks);
         }
     }
+
+    private static bool CanPublishMining(PlayerStats miner, int miningLife) =>
+        ReferenceEquals(miner, null) || (miner != null && miner.CanReceiveMiningRewards(miningLife));
 
     public async Task BuildBlocksInChunks(float worldRadius, Vector3 worldHitPoint)
     {

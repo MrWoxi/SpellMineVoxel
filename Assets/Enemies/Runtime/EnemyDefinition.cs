@@ -20,5 +20,6 @@ namespace SpellMineVoxel.Enemies
         [Range(0, 15)] public float arrowSpreadDegrees = 3;
         [Min(0.1f)] public float bomberFuseSeconds = 0.9f;
         [Min(0.1f)] public float bomberBlastRadius = 3.5f;
+        [Min(0)] public float bomberTerrainRadius = 3f;
     }
 }

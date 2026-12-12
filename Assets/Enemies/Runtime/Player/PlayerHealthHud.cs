@@ -19,6 +19,10 @@ namespace SpellMineVoxel.Enemies
         private readonly UnityEngine.UI.Image panel;
         private readonly UnityEngine.UI.Image accent;
         private readonly UnityEngine.UI.Image fill;
+        private readonly UnityEngine.UI.Image hitVignette;
+        private readonly UnityEngine.UI.Image deathFade;
+        private readonly Texture2D vignetteTexture;
+        private readonly Sprite vignetteSprite;
         private readonly UnityEngine.UI.Text label;
         private readonly UnityEngine.UI.Text value;
         private float health;
@@ -38,6 +42,13 @@ namespace SpellMineVoxel.Enemies
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 1f;
 
+            vignetteTexture = CreateVignetteTexture();
+            vignetteSprite = Sprite.Create(vignetteTexture, new UnityEngine.Rect(0, 0,
+                vignetteTexture.width, vignetteTexture.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            hitVignette = Image(FullscreenRect("HitVignette"), Color.clear);
+            hitVignette.sprite = vignetteSprite;
+            hitVignette.enabled = false;
+
             var bounds = Rect("HealthPanel", root.transform, 24f, 24f, 246f, 56f);
             panel = Image(bounds, Ink);
             accent = Image(Rect("HealthAccent", bounds, 0f, 0f, 3f, 56f), Health);
@@ -53,6 +64,8 @@ namespace SpellMineVoxel.Enemies
             label.color = Muted;
             value = Text(Rect("HealthValue", bounds, 133f, 20f, 100f, 30f), font, 22, TextAnchor.MiddleRight);
             value.color = Foreground;
+            deathFade = Image(FullscreenRect("DeathFade"), Color.clear);
+            deathFade.enabled = false;
         }
 
         internal void Show(float current, float maximum)
@@ -62,6 +75,7 @@ namespace SpellMineVoxel.Enemies
             hitFlashUntil = 0d;
             SetHealth(current, maximum);
             UpdateFeedback(false);
+            SetScreenFeedback(0f, 0f);
         }
 
         internal void Hide()
@@ -70,7 +84,20 @@ namespace SpellMineVoxel.Enemies
             if (root != null) root.SetActive(false);
         }
 
-        internal void Destroy() { if (root != null) Object.Destroy(root); }
+        internal void Destroy()
+        {
+            if (root != null) Object.Destroy(root);
+            Object.Destroy(vignetteSprite);
+            Object.Destroy(vignetteTexture);
+        }
+
+        internal void SetScreenFeedback(float hurt, float blackout)
+        {
+            hitVignette.enabled = hurt > 0.001f;
+            if (hitVignette.enabled) hitVignette.color = new Color(0.68f, 0.045f, 0.055f, hurt);
+            deathFade.enabled = blackout > 0.001f;
+            if (deathFade.enabled) deathFade.color = new Color(0f, 0f, 0f, blackout);
+        }
 
         internal void SetHealth(float current, float maximum)
         {
@@ -109,6 +136,37 @@ namespace SpellMineVoxel.Enemies
             rect.anchoredPosition = new Vector2(x, y);
             rect.sizeDelta = new Vector2(width, height);
             return rect;
+        }
+
+        private RectTransform FullscreenRect(string name)
+        {
+            var rect = Rect(name, root.transform, 0f, 0f, 0f, 0f);
+            rect.anchorMax = Vector2.one;
+            return rect;
+        }
+
+        private static Texture2D CreateVignetteTexture()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "PlayerHitVignette",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float nx = 2f * x / (size - 1) - 1f;
+                float ny = 2f * y / (size - 1) - 1f;
+                float edge = Mathf.InverseLerp(0.55f, 1.04f, new Vector2(nx, ny).magnitude);
+                byte alpha = (byte)Mathf.RoundToInt(Mathf.SmoothStep(0f, 1f, edge) * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         private static UnityEngine.UI.Image Image(RectTransform rect, Color color)

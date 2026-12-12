@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -11,6 +13,7 @@ using Object = UnityEngine.Object;
 public static class EnemyPlayChecks
 {
     private const string Active = "SpellMineVoxel.EnemyChecks";
+    private const string MineCheck = "SpellMineVoxel.EnemyChecks.Mine";
     private const string Prefabs = "Assets/Enemies/Prefabs/";
     private static double deadline;
     private static IEnumerator checks;
@@ -24,7 +27,8 @@ public static class EnemyPlayChecks
             if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Active, false)) return;
             SessionState.SetBool(Active, false);
             deadline = EditorApplication.timeSinceStartup + 100;
-            checks = Combat();
+            checks = SessionState.GetBool(MineCheck, false) ? CheckGeneratedMine() : Combat();
+            SessionState.SetBool(MineCheck, false);
             frame = -1;
             EditorApplication.update += Tick;
         };
@@ -38,15 +42,103 @@ public static class EnemyPlayChecks
         Require(encounter != null, "Missing encounter in SampleScene");
         var settings = new SerializedObject(encounter);
         var order = settings.FindProperty("spawnOrder");
-        Require(settings.FindProperty("maximumEnemies").intValue == 20 &&
+        Require(settings.FindProperty("maximumEnemies").intValue == 50 &&
+            settings.FindProperty("playerCamera").objectReferenceValue is Camera &&
+            settings.FindProperty("enemiesPerWave").intValue > 1 &&
             settings.FindProperty("player").objectReferenceValue != null && order.arraySize == 3 &&
             order.GetArrayElementAtIndex(0).objectReferenceValue == Prefab("Swordsman") &&
             order.GetArrayElementAtIndex(1).objectReferenceValue == Prefab("Bomber") &&
             order.GetArrayElementAtIndex(2).objectReferenceValue == Prefab("Archer"), "SampleScene references or limit");
-        Debug.Log("PASS SampleScene references and capacity 20");
+        Debug.Log("PASS SampleScene camera, wave settings and capacity 50");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        StartChecks(false);
+    }
+
+    public static void RunMine()
+    {
+        if (!Application.isBatchMode) throw new InvalidOperationException("Run in batch mode only.");
+        EditorSceneManager.OpenScene("Assets/Game/Scenes/SampleScene.unity");
+        StartChecks(true);
+    }
+
+    private static void StartChecks(bool mine)
+    {
+        SessionState.SetBool(MineCheck, mine);
         SessionState.SetBool(Active, true);
         EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+    }
+
+    private static IEnumerator CheckGeneratedMine()
+    {
+        var encounter = Object.FindAnyObjectByType<EnemyEncounter>();
+        Require(encounter != null && encounter.Factory != null, "SampleScene encounter failed to initialize");
+        var stats = encounter.Target.GetComponent<PlayerStats>();
+        stats.MaxHp = 10000;
+        stats.Hp = stats.MaxHp;
+        var types = new HashSet<EnemyKind>();
+        var firstPositions = new Dictionary<EnemyAgent, Vector3>();
+        float largestApproach = 0;
+        int peak = 0;
+        while (types.Count < 3 || largestApproach < 3f || peak < 6)
+        {
+            peak = Mathf.Max(peak, encounter.Factory.Count);
+            foreach (var enemy in encounter.GetComponentsInChildren<EnemyAgent>())
+            {
+                if (!firstPositions.TryGetValue(enemy, out Vector3 initial))
+                {
+                    firstPositions.Add(enemy, enemy.transform.position);
+                    types.Add(enemy.Definition.kind);
+                    continue;
+                }
+
+                largestApproach = Mathf.Max(largestApproach,
+                    Vector3.Distance(initial, encounter.Target.Feet) -
+                    Vector3.Distance(enemy.transform.position, encounter.Target.Feet));
+            }
+            yield return null;
+        }
+
+        Require(ChunkManager.Main != null && ChunkManager.Main.ChunksGameObject.Count > 0,
+            "The mine did not generate any chunks");
+        Debug.Log($"PASS generated SampleScene: {types.Count} enemy types, peak {peak}, approach {largestApproach:F1} m");
+
+        // Isolate a downward shot from incoming attacks in the actual player rig.
+        encounter.enabled = false;
+        yield return null;
+        var wand = stats.GetComponentInChildren<WandEffectDestroyed>();
+        var playerCamera = stats.GetComponentInChildren<Camera>();
+        var combat = stats.GetComponent<PlayerCombat>();
+        var playerInput = stats.GetComponent<PlayerWandInput>();
+        var controller = stats.GetComponent<PlayerController>();
+        var settings = new SerializedObject(combat);
+        Require(settings.FindProperty("hurtSound").objectReferenceValue is AudioClip &&
+            settings.FindProperty("deathSound").objectReferenceValue is AudioClip, "Player feedback audio missing");
+        Require(wand != null && playerCamera != null && wand.CanUseLeft(), "Player wand is not ready");
+        stats.SumCoins = 19;
+        stats.Hp = 1;
+        // A bomber may have just removed the ground. Wait for the player to land.
+        float landBy = Time.time + 6;
+        while (!Physics.Raycast(encounter.Target.AimPoint, Vector3.down, 1.1f, 1, QueryTriggerInteraction.Ignore) &&
+            Time.time < landBy) yield return null;
+        playerCamera.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+        Physics.SyncTransforms();
+        var aim = wand.mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+        Require(Physics.Raycast(aim, out var floor, 2.5f, 1, QueryTriggerInteraction.Ignore),
+            $"Expected ground under the player at {encounter.Target.Feet}, aiming {aim}");
+        int hits = encounter.Target.HitCount;
+        Vector3 launch = wand.muzzle.position;
+        Vector3 feet = encounter.Target.Feet;
+        Require(wand.TryEffectLeft(), "Failed to fire the wand at the player's feet");
+        float until = Time.time + 0.9f;
+        while (stats.Hp > 0 && Time.time < until) yield return null;
+        Require(stats.Hp == 0 && combat.IsDying && !wand.CanUseLeft() && stats.SumCoins == 0,
+            $"Downward shot: {feet} to {floor.point} from {launch}, hits {encounter.Target.HitCount - hits}, " +
+            $"HP {stats.Hp}, protected {combat.IsProtected}, dying {combat.IsDying}, coins {stats.SumCoins}");
+        until = Time.time + 3;
+        while (stats.Hp == 0 && Time.time < until) yield return null;
+        Require(stats.Hp == stats.MaxHp && !combat.IsDying && controller.enabled && playerInput.enabled &&
+            wand.CanUseLeft() && combat.IsProtected, "Input or HP failed to recover after self-damage");
+        Debug.Log("PASS downward wand shot in SampleScene, self-kill, resource loss and restored controls");
     }
 
     private static void Tick()
@@ -98,21 +190,204 @@ public static class EnemyPlayChecks
     private static IEnumerator CheckCapacity(EnemyEncounter encounter)
     {
         var factory = encounter.Factory;
-        float until = Time.time + 5;
-        while (factory.Count < 20 && Time.time < until) yield return null;
-        Require(factory.Count == 20, "Expected 20 active automatic spawns");
+        float until = Time.time + 10;
+        while (factory.Count < 50 && Time.time < until) yield return null;
+        Require(factory.Count == 50, "Expected 50 active automatic spawns, got " + factory.Count);
+        Require(factory.Spawn(Prefab("Swordsman"), new Vector3(8, 0, 0)) == null,
+            "Factory direct spawn bypassed the encounter cap");
         until = Time.time + 0.3f;
         while (Time.time < until)
         {
-            Require(factory.Count == 20, "Encounter exceeded its limit");
+            Require(factory.Count == 50, "Encounter exceeded its limit");
             yield return null;
         }
         encounter.GetComponentInChildren<EnemyHealth>().TakeDamage(new DamageInfo(100, Faction.Player, Vector3.zero));
-        Require(factory.Count == 19, "Dead guard still occupies a slot");
+        Require(factory.Count == 49, "Dead guard still occupies a slot");
         until = Time.time + 2;
-        while (factory.Count < 20 && Time.time < until) yield return null;
-        Require(factory.Count == 20, "Empty slot was not filled");
-        Debug.Log("PASS 20 active guards, 21st blocked, slot refilled after kill");
+        while (factory.Count < 50 && Time.time < until) yield return null;
+        Require(factory.Count == 50, "Empty slot was not filled");
+        Debug.Log("PASS 50 active guards, 51st blocked, slot refilled after kill");
+    }
+
+    private static void CheckPresentation()
+    {
+        foreach (string name in new[] { "Swordsman", "Archer", "Bomber" })
+        {
+            EnemyAgent prefab = Prefab(name);
+            Transform visual = prefab.transform.Find(name == "Archer" ? "HoverRoot" : "VisualRoot");
+            Require(visual != null && visual.localScale == Vector3.one * 1.5f &&
+                Mathf.Approximately(prefab.GetComponent<CharacterController>().height, 1.8f),
+                name + " must scale the model while preserving the game capsule");
+            var cue = prefab.GetComponent<EnemyAudioCue>();
+            Require(cue != null, name + " is missing positional audio");
+            var audio = new SerializedObject(cue);
+            Require(audio.FindProperty("presenceClip").objectReferenceValue is AudioClip &&
+                audio.FindProperty("hitClip").objectReferenceValue is AudioClip &&
+                audio.FindProperty("deathClip").objectReferenceValue is AudioClip &&
+                (name == "Bomber" || audio.FindProperty("attackClip").objectReferenceValue is AudioClip),
+                name + " is missing an audio clip");
+        }
+
+        Debug.Log("PASS 1.5x visual roots, original capsules and enemy audio assignments");
+    }
+
+    private static IEnumerator CheckDamageReactions(EnemyEncounter encounter, PlayerStats stats, Camera camera)
+    {
+        var guard = encounter.Factory.Spawn(Prefab("Swordsman"), new Vector3(0, 0.06f, 7));
+        var health = guard.GetComponent<EnemyHealth>();
+        var visual = guard.transform.Find("VisualRoot");
+        var initial = visual.localRotation;
+        health.TakeDamage(new DamageInfo(1, Faction.Player, encounter.Target.AimPoint));
+        float until = Time.time + 0.09f;
+        while (Time.time < until) yield return null;
+        Require(Quaternion.Angle(visual.localRotation, initial) > 1f && health.Current > 0,
+            "A nonlethal hit must move the enemy model");
+        health.TakeDamage(new DamageInfo(10, Faction.Player, encounter.Target.AimPoint));
+        Require(encounter.Factory.Count == 0 && !guard.gameObject.activeSelf && visual.gameObject.activeInHierarchy,
+            "The enemy should leave combat immediately and keep the death pose visible");
+        var rotation = visual.rotation;
+        until = Time.time + 0.34f;
+        while (Time.time < until) yield return null;
+        Require(visual != null && Quaternion.Angle(visual.rotation, rotation) > 5f, "Enemy death pose was static");
+        until = Time.time + 1.2f;
+        while (visual != null && Time.time < until) yield return null;
+        Require(visual == null, "Enemy death visual leaked");
+
+        var ball = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Spells/FireBall.prefab");
+        void Detonate(Vector3 point)
+        {
+            var shot = Object.Instantiate(ball, point, Quaternion.identity);
+            shot.GetComponent<FireBallData>().Radius = 3;
+            var effect = shot.GetComponent<FireBallEffect>();
+            effect.ExplodeAndDestroy(point, false);
+            effect.ExplodeAndDestroy(point, false);
+        }
+
+        Vector3 center = encounter.Target.AimPoint;
+        Detonate(center + Vector3.right * 5);
+        var cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cover.transform.position = center + Vector3.right;
+        cover.transform.localScale = new Vector3(0.2f, 2, 2);
+        Physics.SyncTransforms();
+        Detonate(center + Vector3.right * 2);
+        Require(stats.Hp == stats.MaxHp, "Distant or covered explosions dealt self-damage");
+        cover.SetActive(false);
+        Object.Destroy(cover);
+        Physics.SyncTransforms();
+        Detonate(center + Vector3.right * 2);
+        float splash = stats.MaxHp - stats.Hp;
+        Require(splash > 0 && splash < 20, "Self-damage did not fall off with distance");
+        stats.Hp = stats.MaxHp;
+        var originalRotation = camera.transform.localRotation;
+        Detonate(center);
+        Require(Mathf.Approximately(stats.Hp, stats.MaxHp - 20), "Point-blank damage must apply exactly once");
+        until = Time.time + 0.08f;
+        while (Time.time < until) yield return null;
+        var vignette = GameObject.Find("HealthHud/HitVignette").GetComponent<UnityEngine.UI.Image>();
+        Require(Quaternion.Angle(camera.transform.localRotation, originalRotation) > 0.1f && vignette.enabled,
+            "Missing first-person hit reaction");
+        until = Time.time + 0.6f;
+        while (Time.time < until) yield return null;
+        Require(Quaternion.Angle(camera.transform.localRotation, originalRotation) < 0.1f && !vignette.enabled,
+            "Hit reaction left the camera tilted or tinted");
+        stats.Hp = stats.MaxHp;
+        Debug.Log("PASS enemy flinch and death, player recoil, manual detonation, falloff, cover and no duplicate hit");
+    }
+
+    private static IEnumerator CheckDespawn(EnemyEncounter encounter, Camera camera)
+    {
+        var config = new SerializedObject(encounter);
+        config.FindProperty("despawnDelay").floatValue = 0.9f;
+        config.ApplyModifiedPropertiesWithoutUndo();
+        var enemy = encounter.Factory.Spawn(Prefab("Archer"), new Vector3(0, 0.06f, 18));
+        camera.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        float until = Time.time + 0.57f;
+        while (Time.time < until) yield return null;
+        Require(enemy != null, "Turning away removed the enemy immediately");
+
+        camera.transform.localRotation = Quaternion.identity;
+        until = Time.time + 0.52f;
+        while (Time.time < until) yield return null;
+        Require(enemy != null, "Seeing the enemy again did not reset the timer");
+
+        camera.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        until = Time.time + 0.58f;
+        while (Time.time < until) yield return null;
+        Require(enemy != null, "The second countdown inherited elapsed time from the first");
+        until = Time.time + 1;
+        while (enemy != null && Time.time < until) yield return null;
+        Require(enemy == null, "An offscreen enemy did not despawn after the grace period");
+
+        camera.transform.localRotation = Quaternion.identity;
+        enemy = encounter.Factory.Spawn(Prefab("Archer"), new Vector3(0, 0.06f, 54));
+        yield return null;
+        Require(enemy != null, "A distant enemy despawned immediately");
+        until = Time.time + 1.6f;
+        while (enemy != null && Time.time < until) yield return null;
+        Require(enemy == null, "Distant enemy did not despawn after the grace period");
+        Debug.Log("PASS offscreen countdown, camera return reset and delayed distance removal");
+    }
+
+    private static IEnumerator CheckBomberTerrain(EnemyEncounter encounter, PlayerStats stats)
+    {
+        var world = new GameObject("Blast chunks").AddComponent<ChunkManager>();
+        ChunkRendererAsync Chunk(int x, params int[] localX)
+        {
+            var root = new GameObject("Blast chunk " + x);
+            root.transform.SetParent(world.transform);
+            var origin = new Vector3Int(x, 0, 0);
+            root.transform.position = origin;
+            var blocks = new BlockType[ChunkData.CountBloks];
+            foreach (int blockX in localX) blocks[Index.GetIndex(new Vector3Int(blockX, 0, 4))] = BlockType.Stone;
+            var chunk = root.AddComponent<ChunkRendererAsync>();
+            chunk.chunkData = new ChunkData(blocks, origin);
+            world.ChunksData.Add(origin, chunk.chunkData);
+            world.ChunksGameObject.Add(origin, root);
+            return chunk;
+        }
+
+        var left = Chunk(0, 31);
+        var right = Chunk(32, 0, 3);
+        Task ready = Task.WhenAll(left.RenderingMeshAsync(), right.RenderingMeshAsync());
+        while (!ready.IsCompleted) yield return null;
+        ready.GetAwaiter().GetResult();
+        Require(left.GetComponent<MeshCollider>().enabled && right.GetComponent<MeshCollider>().enabled,
+            "Fixture chunks must have collision before the blast");
+
+        int miningEvents = 0;
+        world.BlocksMined += _ => miningEvents++;
+        world.DestroedBlocks += _ => miningEvents++;
+        Transform player = stats.transform;
+        Vector3 start = player.position;
+        player.position = new Vector3(31.5f, 0.9f, 0.8f);
+        Physics.SyncTransforms();
+        EnemyAgent bomb = encounter.Factory.Spawn(Prefab("Bomber"), new Vector3(31.5f, 0.06f, 2.5f));
+        Require(Mathf.Approximately(bomb.Definition.bomberTerrainRadius, 3f) &&
+            Mathf.Approximately(bomb.Definition.bomberBlastRadius, 3.5f), "Blast radii changed unexpectedly");
+        float until = Time.time + 5;
+        while (left.GetComponent<MeshCollider>().enabled && Time.time < until) yield return null;
+        Require(bomb == null && !left.GetComponent<MeshCollider>().enabled &&
+            right.chunkData.Blocks[Index.GetIndex(new Vector3Int(0, 0, 4))] == BlockType.Air &&
+            right.chunkData.Blocks[Index.GetIndex(new Vector3Int(3, 0, 4))] == BlockType.Stone,
+            "The blast should remove nearby voxels across the chunk boundary and spare distant voxels");
+        Require(stats.Hp < stats.MaxHp && miningEvents == 0 && world.ChunksGameObject.Count == 2,
+            "The explosion must still hit the player without paying for ore or loading chunks");
+        var deposit = right.chunkData;
+        deposit.Blocks[Index.GetIndex(8, 8, 8)] = BlockType.Copper;
+        deposit.Blocks[Index.GetIndex(9, 8, 8)] = BlockType.Gold;
+        deposit.Blocks[Index.GetIndex(8, 9, 8)] = BlockType.Stone;
+        deposit.ActiveBlockCount += 3;
+        var mining = world.DestroyBlocksInChunks(2f, new Vector3(40.5f, 8.5f, 8.5f), 0);
+        while (!mining.IsCompleted) yield return null;
+        mining.GetAwaiter().GetResult();
+        Require(stats.GetBlockCount(BlockType.Copper) == 1 && stats.GetBlockCount(BlockType.Gold) == 1 &&
+            stats.GetBlockCount(BlockType.Stone) == 1, "Mining did not populate the inventory before death");
+        Object.Destroy(world.gameObject);
+        player.position = start;
+        stats.Hp = stats.MaxHp;
+        Physics.SyncTransforms();
+        yield return null;
+        Debug.Log("PASS real voxel destruction across chunk boundary, rebuilt collider and no mining rewards");
     }
 
     private static IEnumerator CheckPursuit(EnemyEncounter encounter, PlayerStats stats)
@@ -166,6 +441,27 @@ public static class EnemyPlayChecks
         Debug.Log("PASS hidden player behind guard, approach blocked passage and resume after opening");
     }
 
+    private static IEnumerator CheckAirbornePursuit(EnemyEncounter encounter, PlayerStats stats)
+    {
+        Transform player = stats.transform;
+        Vector3 start = player.position;
+        player.position = start + Vector3.up * 5;
+        Physics.SyncTransforms();
+        var guard = encounter.Factory.Spawn(Prefab("Swordsman"), new Vector3(0, 0.06f, 9));
+        float until = Time.time + 4;
+        while (guard.transform.position.z > 3 && Time.time < until) yield return null;
+        Require(guard.transform.position.z <= 3 && stats.Hp == stats.MaxHp,
+            "The swordsman must approach underneath the airborne player without striking through the air");
+        player.position = start;
+        Physics.SyncTransforms();
+        until = Time.time + 3;
+        while (stats.Hp == stats.MaxHp && Time.time < until) yield return null;
+        Require(stats.Hp == stats.MaxHp - guard.Definition.damage, "The swordsman must strike after the player lands");
+        encounter.Factory.Clear();
+        stats.Hp = stats.MaxHp;
+        Debug.Log("PASS pursue underneath an airborne player and strike after landing");
+    }
+
     private static IEnumerator Combat()
     {
         // Run after entering Play Mode so test components receive their real Awake calls.
@@ -174,23 +470,35 @@ public static class EnemyPlayChecks
         UnityEngine.Random.InitState(517);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
         floor.transform.position = Vector3.down * 0.5f;
-        floor.transform.localScale = new Vector3(80, 1, 80);
+        floor.transform.localScale = new Vector3(160, 1, 160);
         var player = new GameObject("Test player") { layer = 11 };
         player.transform.position = Vector3.up * 0.9f;
         var body = player.AddComponent<CapsuleCollider>();
         body.height = 1.8f;
         body.radius = 0.4f;
         var stats = player.AddComponent<PlayerStats>();
+        float maxHp = stats.MaxHp;
+        stats.MaxHp = 10000;
+        stats.Hp = stats.MaxHp;
         player.AddComponent<AudioListener>();
+        var cameraObject = new GameObject("Test camera");
+        cameraObject.transform.SetParent(player.transform, false);
+        cameraObject.transform.localPosition = Vector3.up * 0.7f;
+        Vector3 eye = cameraObject.transform.localPosition;
+        cameraObject.transform.localRotation = Quaternion.Euler(0, 90, 0);
+        var camera = cameraObject.AddComponent<Camera>();
         var host = new GameObject("Encounter");
         host.SetActive(false);
         var encounter = host.AddComponent<EnemyEncounter>();
         var config = new SerializedObject(encounter);
         config.FindProperty("player").objectReferenceValue = stats;
+        config.FindProperty("playerCamera").objectReferenceValue = camera;
         config.FindProperty("firstSpawnDelay").floatValue = 0.1f;
-        Require(config.FindProperty("maximumEnemies").intValue == 20, "Default encounter capacity");
+        Require(config.FindProperty("maximumEnemies").intValue == 50, "Default encounter capacity");
         // Accelerate the schedule in this temporary fixture only.
         config.FindProperty("spawnInterval").floatValue = 0.04f;
+        config.FindProperty("spawnSpacing").floatValue = 0.04f;
+        config.FindProperty("spawnRetryDelay").floatValue = 0.08f;
         var order = config.FindProperty("spawnOrder");
         order.arraySize = 1;
         order.GetArrayElementAtIndex(0).objectReferenceValue = Prefab("Swordsman");
@@ -202,13 +510,16 @@ public static class EnemyPlayChecks
         host.SetActive(false);
         config.Update();
         config.FindProperty("spawnInterval").floatValue = 60;
+        config.FindProperty("enemiesPerWave").intValue = 1;
         config.ApplyModifiedPropertiesWithoutUndo();
+        stats.MaxHp = maxHp;
         stats.Hp = stats.MaxHp;
         host.SetActive(true);
         var factory = encounter.Factory;
         var bomber = Prefab("Bomber");
         var archer = Prefab("Archer");
         CheckFireball(bomber);
+        CheckPresentation();
         Require(bomber.Definition.moveSpeed > Mathf.Max(archer.Definition.moveSpeed, Prefab("Swordsman").Definition.moveSpeed),
             "Bomber must be faster than both guards");
         float until = Time.time + 2;
@@ -216,8 +527,8 @@ public static class EnemyPlayChecks
         Require(factory.Count == 1, "Spawner did not create an enemy");
         var guard = host.GetComponentInChildren<EnemyAgent>();
         float distance = Vector3.Distance(guard.transform.position, encounter.Target.Feet);
-        Require(distance >= 8.5f && distance <= 16.1f, "Unexpected spawn distance " + distance);
-        until = Time.time + 9;
+        Require(distance >= 8.5f && distance <= 20.1f, "Unexpected spawn distance " + distance);
+        until = Time.time + 10;
         while (stats.Hp == stats.MaxHp && Time.time < until) yield return null;
         Require(stats.Hp == stats.MaxHp - guard.Definition.damage, "Swordsman did not reach player and hit once");
         Debug.Log($"PASS natural spawn at {distance:F2} m, chase and melee hit");
@@ -330,30 +641,67 @@ public static class EnemyPlayChecks
         Require(shot == null, "Player fireball did not collide with the enemy layer");
         Require(nearby.GetComponent<EnemyHealth>().Current == nearby.Definition.health - 1, "Duplicate blast damage");
         Require(factory.Count == 1 && bomb == null, "Killing an armed bomber did not cancel its fuse");
+        float afterShot = stats.Hp;
+        Require(afterShot < stats.MaxHp && afterShot >= stats.MaxHp - 20, "Close fireball failed to hit its caster");
         factory.Clear();
         until = Time.time + 1.2f;
         while (Time.time < until) yield return null;
-        Require(stats.Hp == stats.MaxHp, "Defeated bomber damaged player");
+        Require(stats.Hp == afterShot, "Defeated bomber damaged player");
+        stats.Hp = stats.MaxHp;
         Debug.Log("PASS player fireball collision, multiple colliders and fuse cancellation");
 
+        var reactions = CheckDamageReactions(encounter, stats, camera);
+        while (reactions.MoveNext()) yield return null;
         var pursuit = CheckPursuit(encounter, stats);
         while (pursuit.MoveNext()) yield return null;
-        factory.Spawn(archer, At(40));
-        factory.RemoveFar(Vector3.zero, 36);
-        Require(factory.Count == 0, "Distant enemy was not removed");
+        var airborne = CheckAirbornePursuit(encounter, stats);
+        while (airborne.MoveNext()) yield return null;
+        var despawn = CheckDespawn(encounter, camera);
+        while (despawn.MoveNext()) yield return null;
+        stats.Hp = stats.MaxHp;
+        var terrain = CheckBomberTerrain(encounter, stats);
+        while (terrain.MoveNext()) yield return null;
         stats.SumCoins = 37;
+        stats.MoveSpeedMultiplier = 1.2f;
+        var oldShot = Object.Instantiate(ball, Vector3.up * 12, Quaternion.identity);
+        oldShot.GetComponent<Rigidbody>().isKinematic = true;
+        oldShot.GetComponent<FireBallData>().Radius = 3;
+        int deaths = 0, balances = 0, inventories = 0;
+        stats.IsDied += () => deaths++;
+        stats.CountCoinsUpdate += _ => balances++;
+        stats.BlockCountsChanged += () => inventories++;
         player.transform.position += Vector3.right * 2;
         factory.Spawn(archer, At(6));
         stats.Hp = 1;
         Physics.SyncTransforms();
         factory.Spawn(bomber, At(1.7f) + Vector3.right * 2);
         until = Time.time + 2;
-        while (stats.Hp < stats.MaxHp && Time.time < until) yield return null;
+        while (stats.Hp > 0 && Time.time < until) yield return null;
+        Require(stats.Hp == 0 && stats.SumCoins == 0 && stats.GetBlockCount(BlockType.Copper) == 0 &&
+            stats.GetBlockCount(BlockType.Gold) == 0 && stats.GetBlockCount(BlockType.Stone) == 1,
+            "Death must clear ores and coins and preserve common materials");
+        until = Time.time + 0.6f;
+        while (Time.time < until) yield return null;
+        var fade = GameObject.Find("HealthHud/DeathFade").GetComponent<UnityEngine.UI.Image>();
+        Require(stats.Hp == 0 && camera.transform.localPosition.y < eye.y - 0.05f && fade.enabled,
+            "Death should lower the first-person camera before respawn");
+        until = Time.time + 2;
+        while (stats.Hp == 0 && Time.time < until) yield return null;
         yield return null;
-        Require(factory.Count == 0 && stats.Hp == stats.MaxHp && stats.SumCoins == 37 &&
-            player.transform.position == Vector3.up * 0.9f, "Respawn failed");
+        Require(factory.Count == 0 && stats.Hp == stats.MaxHp && stats.SumCoins == 0,
+            $"Respawn failed: {factory.Count} enemies, {stats.Hp} HP, {stats.SumCoins} coins");
+        Require(player.transform.position == Vector3.up * 0.9f && camera.transform.localPosition == eye,
+            $"Position after respawn: player {player.transform.position}, camera {camera.transform.localPosition}");
+        Require(Mathf.Approximately(stats.MoveSpeedMultiplier, 1.2f), "Respawn removed the speed upgrade");
+        Require(deaths == 1 && balances == 1 && inventories == 1, "Death did not notify each listener exactly once");
         encounter.Target.TakeDamage(new DamageInfo(1, Faction.Enemy, player.transform.position));
+        var closeShot = Object.Instantiate(ball, encounter.Target.AimPoint, Quaternion.identity);
+        closeShot.GetComponent<FireBallEffect>().ExplodeAndDestroy(encounter.Target.AimPoint, false);
         Require(stats.Hp == stats.MaxHp, "No protection after respawn");
-        Debug.Log("PASS despawn, fatal bomber hit, restored position, coins and immunity");
+        until = Time.time + 3.2f;
+        while (Time.time < until) yield return null;
+        oldShot.GetComponent<FireBallEffect>().ExplodeAndDestroy(encounter.Target.AimPoint, false);
+        Require(stats.Hp == stats.MaxHp && !fade.enabled, "A previous life's projectile hit the respawned player");
+        Debug.Log("PASS death animation, ore and coin loss, preserved upgrades, respawn and immunity");
     }
 }

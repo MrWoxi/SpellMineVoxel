@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace SpellMineVoxel.Enemies
@@ -34,10 +35,26 @@ namespace SpellMineVoxel.Enemies
             if (detonated || owner == null) return;
             detonated = true;
 
+            // Decide damage against intact cover before the crater changes the terrain.
             bool hit = CanReachTarget(target, origin, data.Radius, owner.WorldMask);
+            float terrainRadius = owner.Definition.bomberTerrainRadius;
             owner.LastAttackSucceeded = hit;
             if (hit)
                 target.TakeDamage(new DamageInfo(owner.Definition.damage, Faction.Enemy, origin));
+            ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
+            if (chunks != null && terrainRadius > 0) Crater(chunks, terrainRadius, origin);
+        }
+
+        private static async void Crater(ChunkManager chunks, float radius, Vector3 center)
+        {
+            try
+            {
+                await chunks.DestroyBlocksFromEnemyBlast(radius, center);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, chunks);
+            }
         }
 
         internal static bool CanReachTarget(PlayerCombatTarget target, Vector3 origin, float range, int worldMask)

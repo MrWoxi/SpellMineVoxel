@@ -12,31 +12,33 @@ namespace SpellMineVoxel.Enemies
         private readonly EnemyProjectilePool arrows;
         private readonly IEnemyAttack melee = new MeleeEnemyAttack();
         private readonly IEnemyAttack arrowsAttack;
-        private readonly int mask;
-        private readonly List<EnemyAgent> enemies = new List<EnemyAgent>();
-        public int Count
+        private readonly int mask, capacity;
+        private readonly List<Entry> enemies = new List<Entry>();
+        public int Count => enemies.Count;
+        public bool IsFull => Count >= capacity;
+
+        private sealed class Entry
         {
-            get
-            {
-                enemies.RemoveAll(enemy => enemy == null);
-                return enemies.Count;
-            }
+            public readonly EnemyAgent Agent;
+            public float RemoveAt = float.PositiveInfinity;
+            public Entry(EnemyAgent agent) => Agent = agent;
         }
 
         public EnemyFactory(Transform root, PlayerCombatTarget target, EnemyPathService paths,
-            EnemyProjectilePool arrows, int mask)
+            EnemyProjectilePool arrows, int mask, int capacity = 50)
         {
             this.root = root;
             this.target = target;
             this.paths = paths;
             this.arrows = arrows;
             this.mask = mask;
+            this.capacity = Mathf.Max(1, capacity);
             arrowsAttack = new ArrowEnemyAttack(arrows);
         }
 
         public EnemyAgent Spawn(EnemyAgent prefab, Vector3 feet)
         {
-            if (prefab == null) return null;
+            if (prefab == null || IsFull) return null;
             Vector3 facing = target != null ? Vector3.ProjectOnPlane(target.AimPoint - feet, Vector3.up) : Vector3.zero;
             Quaternion rotation = facing.sqrMagnitude > 0.001f ? Quaternion.LookRotation(facing) : Quaternion.identity;
             EnemyAgent agent = Object.Instantiate(prefab, feet, rotation, root);
@@ -49,7 +51,7 @@ namespace SpellMineVoxel.Enemies
 
         public void Bind(EnemyAgent agent)
         {
-            if (agent == null || agent.IsInitialized) return;
+            if (agent == null || agent.IsInitialized || IsFull) return;
             if (agent.Definition == null)
             {
                 Debug.LogError("Assign an enemy definition on the prefab.", agent);
@@ -62,14 +64,20 @@ namespace SpellMineVoxel.Enemies
                 _ => melee
             };
             agent.Initialize(target, paths, attack, mask);
-            enemies.Add(agent);
+            if (!agent.IsInitialized) return;
+            enemies.Add(new Entry(agent));
             agent.Removed += Unregister;
         }
 
         private void Unregister(EnemyAgent enemy)
         {
             enemy.Removed -= Unregister;
-            enemies.Remove(enemy);
+            for (int i = enemies.Count - 1; i >= 0; i--)
+            {
+                if (enemies[i].Agent != enemy) continue;
+                enemies.RemoveAt(i);
+                break;
+            }
         }
 
         public void Clear()
@@ -78,23 +86,41 @@ namespace SpellMineVoxel.Enemies
             for (int i = enemies.Count - 1; i >= 0; i--) DespawnAt(i);
         }
 
-        public void RemoveFar(Vector3 center, float distance)
+        internal void RemoveExpired(Vector3 center, EnemyPlayerView view, float nearbyDistance,
+            float farDistance, float delay, float now)
         {
-            float radius = Mathf.Max(0, distance);
+            float nearbySquared = nearbyDistance * nearbyDistance;
+            float farSquared = farDistance * farDistance;
             for (int i = enemies.Count - 1; i >= 0; i--)
             {
-                EnemyAgent enemy = enemies[i];
-                if (enemy == null || (enemy.transform.position - center).sqrMagnitude > radius * radius)
+                Entry entry = enemies[i];
+                EnemyAgent enemy = entry.Agent;
+                if (enemy == null)
                 {
-                    if (enemy != null && arrows != null) arrows.RemoveOwnedBy(enemy);
                     DespawnAt(i);
+                    continue;
                 }
+
+                Vector3 feet = enemy.transform.position;
+                float distanceSquared = (feet - center).sqrMagnitude;
+                bool shouldLeave = distanceSquared > farSquared ||
+                    (distanceSquared > nearbySquared && view.HasCamera && !view.Intersects(feet));
+                if (!shouldLeave)
+                {
+                    entry.RemoveAt = float.PositiveInfinity;
+                    continue;
+                }
+
+                if (float.IsPositiveInfinity(entry.RemoveAt)) entry.RemoveAt = now + delay;
+                if (now < entry.RemoveAt) continue;
+                if (arrows != null) arrows.RemoveOwnedBy(enemy);
+                DespawnAt(i);
             }
         }
 
         private void DespawnAt(int index)
         {
-            EnemyAgent enemy = enemies[index];
+            EnemyAgent enemy = enemies[index].Agent;
             enemies.RemoveAt(index);
             if (enemy == null) return;
             enemy.Removed -= Unregister;

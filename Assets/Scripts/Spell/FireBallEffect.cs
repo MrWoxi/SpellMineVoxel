@@ -3,10 +3,12 @@ using UnityEngine;
 
 public class FireBallEffect : MonoBehaviour
 {
+    internal const float ContactOffset = 0.02f;
     public float Lifetime = 10f;
 
     [SerializeField] private LayerMask destroyableLayers;
     [SerializeField] private bool manualDetonation;
+    internal int ImpactMask => destroyableLayers.value | (1 << CombatLayers.Enemy);
 
     Explosion explosion;
     ExplosionParticles explosionParticles;
@@ -15,15 +17,16 @@ public class FireBallEffect : MonoBehaviour
 
     private void Awake()
     {
-        destroyableLayers |= 1 << CombatLayers.Enemy;
         explosionParticles = GetComponent<ExplosionParticles>();
         explosion = GetComponent<Explosion>();
     }
     private void OnCollisionEnter(Collision collision)
     {
-        if (manualDetonation || ((1 << collision.gameObject.layer) & destroyableLayers) == 0) return;
+        if (manualDetonation || ((1 << collision.gameObject.layer) & ImpactMask) == 0 ||
+            collision.contactCount == 0) return;
 
-        ExplodeAndDestroy(collision.contacts[0].point, true);
+        ContactPoint contact = collision.GetContact(0);
+        ExplodeAndDestroy(contact.point + contact.normal * ContactOffset, true);
     }
     private void FixedUpdate()
     {
@@ -41,7 +44,7 @@ public class FireBallEffect : MonoBehaviour
         if (isExploding) return;
         isExploding = true;
 
-        explosion.Explode();
+        explosion.Explode(point);
         explosionParticles.CreateBoomParticle(point, emitShards);
         Destroy(gameObject);
     }

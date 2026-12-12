@@ -106,6 +106,17 @@ public static class EnemyNavigationChecks
         float distance = Vector3.Distance(feet, target.Feet);
         Require(distance >= 9 && distance <= 16, $"Spawn distance out of range: {distance}");
 
+        var view = new GameObject("Spawn test camera");
+        view.transform.SetParent(player.transform);
+        view.transform.localPosition = Vector3.up;
+        var camera = view.AddComponent<Camera>();
+        camera.aspect = 16f / 9f;
+        Require(!planner.TryFind(target, 9, 16, camera, out _),
+            "The corridor is fully visible when the player looks down it");
+        view.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        Require(planner.TryFind(target, 9, 16, camera, out _),
+            "Turning away must open the same corridor to offscreen spawns");
+
         GameObject wall = Box(root, new Vector3(0, 0, 5), new Vector3(1, 2, 6));
         Physics.SyncTransforms();
         Require(!planner.TryFind(target, 9, 16, out _), "Spawn point must be visible from the player");

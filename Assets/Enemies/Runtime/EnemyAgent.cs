@@ -12,6 +12,8 @@ namespace SpellMineVoxel.Enemies
         private const float WaypointToleranceSquared = 0.0064f;
         private const float ArcherStandOffDistanceSquared = 2.8f * 2.8f;
         private const float RepathDistanceSquared = PathSearch.CellSize * PathSearch.CellSize;
+        private const float ThinkInterval = 0.16f;
+        private const int ProgressSteps = 12;
         [SerializeField] private EnemyDefinition definition;
         [SerializeField] private EnemyArrow arrowPrefab;
         [SerializeField] private EnemyWeaponMotion weaponMotion;
@@ -38,17 +40,25 @@ namespace SpellMineVoxel.Enemies
         private List<NavigationWaypoint> candidateRoute = new();
         private int waypoint;
         private Vector3 routeDestination;
+        private Vector3 directDestination;
+        private bool directPursuit;
+        private float retryDirectAt;
+        private float blockedFor;
+        private float sidestepUntil;
+        private int sidestepSide;
         private float nextThink, nextPath, nextAttack, verticalSpeed;
         private float attackReleaseAt = float.PositiveInfinity;
         private bool archerCanAttack;
         private bool pathPending;
         private PathSearch search;
         private Vector3 searchDestination;
+        private int searchSteps;
         private bool searchRunning;
         private bool jumping;
         private JumpArc jump;
         private float jumpTime, nextJump;
         public bool IsJumping => jumping;
+        public bool IsGrounded => motor != null && motor.isGrounded;
         private bool HasLiveTarget => target != null && target.CanBeAttacked;
 
         public void Initialize(PlayerCombatTarget target,
@@ -65,7 +75,9 @@ namespace SpellMineVoxel.Enemies
             health.Initialize(definition.health);
             health.Died += NotifyRemoved;
             State = EnemyState.Chase;
-            nextThink = Time.time;
+            int phase = Mathf.Abs(GetEntityId().GetHashCode() % 13);
+            nextThink = Time.time + phase * 0.01f;
+            sidestepSide = phase % 2 == 0 ? 1 : -1;
             IsInitialized = true;
         }
 
@@ -94,7 +106,9 @@ namespace SpellMineVoxel.Enemies
                 if ((collision & (CollisionFlags.Above | CollisionFlags.Sides)) != 0)
                 {
                     // World may change in flight. Collision stops the jump; never teleport through it.
-                    jumping = false; route.Clear(); nextPath = 0; verticalSpeed = 0;
+                    jumping = false;
+                    verticalSpeed = 0;
+                    CancelRoute();
                 }
                 else if (jumpTime >= jump.Duration)
                 {
@@ -113,13 +127,17 @@ namespace SpellMineVoxel.Enemies
             }
             if (Time.time >= nextThink && (weaponMotion == null || !weaponMotion.IsPlaying))
             {
-                nextThink = Time.time + 0.2f;
+                nextThink = Time.time + ThinkInterval;
                 Think();
                 if (!isActiveAndEnabled || !HasLiveTarget) return;
             }
             Vector3 movement = Vector3.zero;
             bool holdingPosition = State == EnemyState.Attack || ArcherHoldsPosition();
-            if (!holdingPosition && waypoint < route.Count)
+            if (!holdingPosition && directPursuit)
+            {
+                movement = AdvanceToward(directDestination);
+            }
+            else if (!holdingPosition && waypoint < route.Count)
             {
                 NavigationWaypoint point = route[waypoint];
                 Vector3 next = point.Position;
@@ -134,32 +152,63 @@ namespace SpellMineVoxel.Enemies
                             paths.World.TryJump(transform.position, landing, Definition.jumpHeight,
                                 Definition.jumpDistance, Definition.moveSpeed, out jump))
                         { jumping = true; jumpTime = 0; return; }
-                        route.Clear(); nextPath = 0;
+                        CancelRoute();
                     }
                 }
                 else if (delta.sqrMagnitude < WaypointToleranceSquared) waypoint++;
                 else
                 {
-                    Vector3 advance = delta.normalized * Mathf.Min(Definition.moveSpeed * Time.fixedDeltaTime, delta.magnitude);
-                    Vector3 near = transform.position + advance;
-                    // Validate against LIVE colliders even while a new route is queued.
-                    if (paths.World.TryGround(near, PhysicsNavigationWorld.StepHeight, 1.1f, out var feet) &&
-                        paths.World.CanTraverse(transform.position, feet))
-                    {
-                        movement = advance;
-                        Face(delta);
-                    }
-                    else { route.Clear(); nextPath = 0; }
+                    movement = AdvanceToward(next);
                 }
             }
             if (holdingPosition) Face(target.AimPoint - Eye);
             MoveWithGravity(movement);
         }
 
+        private Vector3 AdvanceToward(Vector3 destination)
+        {
+            Vector3 from = transform.position;
+            Vector3 direction = destination - from;
+            direction.y = 0;
+            float distance = direction.magnitude;
+            if (distance * distance <= WaypointToleranceSquared) return Vector3.zero;
+
+            Face(direction);
+            float step = Mathf.Min(Definition.moveSpeed * Time.fixedDeltaTime, distance);
+            Vector3 advance = direction / distance * step;
+            if (Time.time < sidestepUntil)
+            {
+                // A short supported detour lets a following guard move around a stalled ally.
+                Vector3 side = Vector3.Cross(Vector3.up, advance) * sidestepSide;
+                Vector3 detour = (side + advance * 0.2f) * 0.75f;
+                if (paths.World.CanAdvance(from, from + detour)) return detour;
+            }
+
+            // Validate support against live terrain. CharacterController provides the wall sweep.
+            if (paths.World.CanAdvance(from, from + advance)) return advance;
+
+            CancelRoute();
+            retryDirectAt = Time.time + 0.45f;
+            nextThink = Time.time;
+            return Vector3.zero;
+        }
+
         private void MoveWithGravity(Vector3 movement)
         {
             verticalSpeed = motor.isGrounded ? -2 : Mathf.Max(-25, verticalSpeed + Physics.gravity.y * Time.fixedDeltaTime);
+            Vector3 before = transform.position;
             motor.Move(movement + Vector3.up * (verticalSpeed * Time.fixedDeltaTime));
+            Vector3 displacement = transform.position - before;
+            displacement.y = 0;
+            bool blocked = movement.sqrMagnitude > 0.0001f &&
+                Vector3.Dot(movement, displacement) < movement.sqrMagnitude * 0.3f;
+            blockedFor = blocked ? blockedFor + Time.fixedDeltaTime : 0f;
+            if (blockedFor >= 0.24f && Time.time >= sidestepUntil)
+            {
+                blockedFor = 0;
+                sidestepUntil = Time.time + 0.28f;
+                sidestepSide = -sidestepSide;
+            }
         }
 
         private void Think()
@@ -177,20 +226,32 @@ namespace SpellMineVoxel.Enemies
                 return;
             }
 
-            Vector3 destination = target.Feet;
+            Vector3 destination = paths.GetPursuitDestination(target);
             bool targetMoved = (routeDestination - destination).sqrMagnitude > RepathDistanceSquared;
             if (State == EnemyState.Attack && waypoint < route.Count && targetMoved) CancelRoute();
             State = EnemyState.Chase;
             if (ArcherHoldsPosition())
             {
-                if (pathPending || waypoint < route.Count) CancelRoute();
+                if (directPursuit || pathPending || waypoint < route.Count) CancelRoute();
                 return;
             }
+
+            if (motor.isGrounded && Time.time >= retryDirectAt &&
+                !Physics.Linecast(Eye, destination + Vector3.up * 0.9f, WorldMask, QueryTriggerInteraction.Ignore) &&
+                paths.World.CanWalkToward(transform.position, destination))
+            {
+                if (!directPursuit) CancelRoute();
+                directPursuit = true;
+                directDestination = destination;
+                return;
+            }
+            directPursuit = false;
+
             if (motor.isGrounded && !pathPending && Time.time >= nextPath && (waypoint >= route.Count || targetMoved) &&
-                (destination - transform.position).sqrMagnitude > 0.6f)
+                (destination - transform.position).sqrMagnitude > WaypointToleranceSquared)
             {
                 pathPending = true;
-                nextPath = Time.time + 0.9f + Random.Range(0, 0.2f);
+                nextPath = Time.time + (waypoint >= route.Count ? 0.45f : 0.8f) + Random.Range(0, 0.12f);
                 paths.Request(this);
             }
         }
@@ -223,15 +284,22 @@ namespace SpellMineVoxel.Enemies
             if (jumping || !HasLiveTarget) { searchRunning = false; pathPending = false; return true; }
             if (!searchRunning)
             {
-                searchDestination = target.Feet;
+                searchDestination = paths.GetPursuitDestination(target);
                 if (search == null) search = new PathSearch(paths.World, transform.position, searchDestination,
                     PathSearch.CellSize, Definition.jumpHeight, Definition.jumpDistance, Definition.moveSpeed);
                 else search.Reset(transform.position, searchDestination, PathSearch.CellSize,
                     Definition.jumpHeight, Definition.jumpDistance, Definition.moveSpeed);
                 searchRunning = true;
+                searchSteps = 0;
             }
             search.Step();
-            if (search.Status == PathStatus.Searching) return false;
+            if (search.Status == PathStatus.Searching)
+            {
+                searchSteps++;
+                if (waypoint >= route.Count && searchSteps % ProgressSteps == 0 &&
+                    search.TryCopyProgressRoute(candidateRoute)) AcceptCandidateRoute();
+                return false;
+            }
             if (search.Status == PathStatus.Complete)
             {
                 search.CopyRoute(candidateRoute);
@@ -242,6 +310,10 @@ namespace SpellMineVoxel.Enemies
                 // Reach the closest available approach while the passage is blocked.
                 AcceptCandidateRoute();
             }
+            else
+            {
+                nextPath = Mathf.Max(nextPath, Time.time + 0.4f);
+            }
             searchRunning = pathPending = false;
             return true;
         }
@@ -249,7 +321,7 @@ namespace SpellMineVoxel.Enemies
         private void AcceptCandidateRoute()
         {
             Vector3 current = transform.position;
-            Vector3 destination = target.Feet;
+            Vector3 destination = paths.GetPursuitDestination(target);
             float currentDistance = (current - destination).sqrMagnitude;
             if (candidateRoute.Count == 1 && currentDistance > RepathDistanceSquared)
                 return;
@@ -315,6 +387,7 @@ namespace SpellMineVoxel.Enemies
         {
             if (pathPending && paths != null) paths.Cancel(this);
             searchRunning = pathPending = false;
+            directPursuit = false;
             route.Clear();
             waypoint = 0;
             nextPath = 0;
