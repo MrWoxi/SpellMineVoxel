@@ -60,7 +60,6 @@ internal sealed class AstralOreProgress
     private static readonly AstralSkillCatalog.Skill[] Skills = AstralSkillCatalog.Skills;
     private readonly PlayerStats stats;
     private readonly Func<bool> canInteract;
-    private readonly int[] ranks = new int[Skills.Length];
 
     internal AstralOreProgress(PlayerStats stats, Func<bool> canInteract)
     {
@@ -68,7 +67,7 @@ internal sealed class AstralOreProgress
         this.canInteract = canInteract;
     }
 
-    internal int Rank(int index) => Skills[index].Parent < 0 ? Skills[index].Max : ranks[index];
+    internal int Rank(int index) => Skills[index].Parent < 0 ? Skills[index].Max : stats.AstralRank(Skills[index].Id);
     internal int OwnedOre(BlockType ore) => stats != null ? stats.GetBlockCount(ore) : 0;
     internal int OwnedCoins => stats != null ? stats.SumCoins : 0;
 
@@ -79,7 +78,7 @@ internal sealed class AstralOreProgress
         if (skill.Parent < 0)
             return new Offer(State.Core, Array.Empty<OreLine>(), 0, ownedCoins);
 
-        int currentRank = ranks[index];
+        int currentRank = Rank(index);
         if (currentRank == skill.Max)
             return new Offer(State.Maxed, Array.Empty<OreLine>(), 0, ownedCoins);
 
@@ -127,7 +126,9 @@ internal sealed class AstralOreProgress
         var payment = new Dictionary<BlockType, int>(offer.Materials.Count);
         foreach (OreLine line in offer.Materials)
             payment.Add(line.Ore, line.Cost);
-        return stats.TrySpendResources(offer.CoinCost, payment, () => ranks[index]++);
+        var id = Skills[index].Id;
+        int nextRank = Rank(index) + 1;
+        return stats.TrySpendResources(offer.CoinCost, payment, () => stats.CommitAstralRank(id, nextRank));
     }
 
     internal static string OreName(BlockType ore) => ore switch

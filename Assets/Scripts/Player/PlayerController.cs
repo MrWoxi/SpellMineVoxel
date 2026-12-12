@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     [Header("Движение (обычное)")]
-    [SerializeField] private float walkSpeed = 5f;
+    [SerializeField] private float walkSpeed = 4f;
     [SerializeField] private float jumpForce = 6f;
 
     [Header("Поворот")]
@@ -116,7 +116,7 @@ public class PlayerController : MonoBehaviour
 
         Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
         float speedMultiplier = playerStats != null ? playerStats.MoveSpeedMultiplier : 1f;
-        Vector3 targetVelocity = moveDir * (walkSpeed * speedMultiplier);
+        Vector3 targetVelocity = moveDir * ((playerStats?.AstralWalkSpeed ?? walkSpeed) * speedMultiplier);
         targetVelocity.y = rb.linearVelocity.y;
 
         bool grounded = Mathf.Abs(targetVelocity.y) <= GroundedVerticalSpeedTolerance && HasGroundSupport();
@@ -144,7 +144,8 @@ public class PlayerController : MonoBehaviour
             {
                 // Компенсируем гравитацию только на долю шага, оплаченную выносливостью.
                 float flightVelocity = playerStats.FlightSpeed - Physics.gravity.y * step;
-                targetVelocity.y = Mathf.Lerp(targetVelocity.y, flightVelocity, thrustTime / step);
+                Vector3 poweredVelocity = moveDir * playerStats.FlightSpeed + Vector3.up * flightVelocity;
+                targetVelocity = Vector3.Lerp(targetVelocity, poweredVelocity, thrustTime / step);
             }
         }
 

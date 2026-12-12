@@ -8,6 +8,8 @@ public class WandAnimator : MonoBehaviour
 
     const string RightTrigger = "Right";
     const string LeftTrigger = "Left";
+    static readonly int LeftPlaybackRate = Animator.StringToHash("LeftPlaybackRate");
+    private PlayerStats playerStats;
 
     bool CanAnimate => animator != null && animator.isActiveAndEnabled && wandEffect != null && wandEffect.isActiveAndEnabled;
 
@@ -15,11 +17,16 @@ public class WandAnimator : MonoBehaviour
     {
         animator = GetComponent<Animator>();
         wandEffect = GetComponent<WandEffect>();
+        playerStats = GetComponentInParent<PlayerStats>();
     }
     public void OnAnimationLeft()
     {
         if (CanAnimate && wandEffect.CanUseLeft())
+        {
+            // Keep faster casts from getting stuck behind the wand's recovery animation.
+            animator.SetFloat(LeftPlaybackRate, playerStats != null ? Mathf.Max(1f, playerStats.SpeedAttackInSecond) : 1f);
             animator.SetTrigger(LeftTrigger);
+        }
     }
     public void AnimationEffectLeft()
     {

@@ -3,19 +3,19 @@ using System.Collections.Generic;
 using UnityEngine;
 
 [DefaultExecutionOrder(-200)]
-public class PlayerStats : MonoBehaviour
+public partial class PlayerStats : MonoBehaviour
 {
     private const float DefaultMaxHp = 100f;
     private const float DefaultMaxMana = 100f;
-    private const float DefaultManaRegenPerSecond = 15f;
+    private const float DefaultManaRegenPerSecond = 5f;
     private const float DefaultManaRegenDelay = 1f;
-    private const float DefaultFlightSpeed = 8f;
+    private const float DefaultFlightSpeed = 6f;
     private const float DefaultMaxFlightStamina = 100f;
     private const float DefaultFlightStaminaDrainPerSecond = 25f;
-    private const float DefaultFlightStaminaRegenPerSecond = 50f;
-    private const float DefaultSpeedAttackInSecond = 2f;
-    private const float DefaultRadiusAttack = 3f;
-    private const float DefaultSpeedBulletInSecond = 60f;
+    private const float DefaultFlightStaminaRegenPerSecond = 10f;
+    private const float DefaultSpeedAttackInSecond = 1f;
+    private const float DefaultRadiusAttack = 2f;
+    private const float DefaultSpeedBulletInSecond = 15f;
     private const float DefaultMoveSpeedMultiplier = 1f;
 
     public static Transform PlayerTransform;
@@ -325,13 +325,11 @@ public class PlayerStats : MonoBehaviour
     internal bool CanReceiveMiningRewards(int lifeVersion) =>
         isActiveAndEnabled && currentHp > 0f && lifeVersion == LifeVersion;
 
-    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, int lifeVersion)
+    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, int lifeVersion, float impactY)
     {
         if (!CanReceiveMiningRewards(lifeVersion)) return;
 
-        foreach (var entry in minedBlocks)
-            blockCounts[entry.Key] = GetBlockCount(entry.Key) + entry.Value;
-
+        ApplyAstralMiningRewards(minedBlocks, impactY);
         BlockCountsChanged?.Invoke();
     }
 

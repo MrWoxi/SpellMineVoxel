@@ -50,6 +50,8 @@ namespace SpellMineVoxel.Enemies
             hitVignette.enabled = false;
 
             var bounds = Rect("HealthPanel", root.transform, 24f, 24f, 246f, 56f);
+            // The main HUD already displays HP; keep this canvas for screen feedback.
+            bounds.gameObject.SetActive(false);
             panel = Image(bounds, Ink);
             accent = Image(Rect("HealthAccent", bounds, 0f, 0f, 3f, 56f), Health);
             var track = Rect("HealthTrack", bounds, 13f, 11f, 220f, 6f);

@@ -1317,7 +1317,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e7e6f469b7e8764b88d0809ba5a63bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  walkSpeed: 10
+  walkSpeed: 4
   jumpForce: 6
   mouseSensitivity: 0.2
   cameraTransform: {fileID: 0}
@@ -1442,13 +1442,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStats
   currentHp: 100
   maxHp: 100
-  currentMana: 1000
-  maxMana: 1000
-  manaRegenPerSecond: 15
+  currentMana: 100
+  maxMana: 100
+  manaRegenPerSecond: 5
   manaRegenDelay: 1
   speedAttackInSecond: 1
-  radiusAttack: 3
-  speedBulletInSecond: 3
+  radiusAttack: 2
+  speedBulletInSecond: 15
   moveSpeedMultiplier: 1
   sumCoins: 0
 --- !u!1 &433917132

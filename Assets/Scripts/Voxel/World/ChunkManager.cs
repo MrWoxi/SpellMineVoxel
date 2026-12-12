@@ -134,7 +134,7 @@ public class ChunkManager : Singleton<ChunkManager>
             if (blockCounts.Count > 0 && CanPublishMining(miner, miningLife))
             {
                 var rewards = new ReadOnlyDictionary<BlockType, int>(blockCounts);
-                if (miner != null) miner.AddMinedBlocks(rewards, miningLife);
+                if (miner != null) miner.AddMinedBlocks(rewards, miningLife, worldHitPoint.y);
                 if (CanPublishMining(miner, miningLife)) BlocksMined?.Invoke(rewards);
             }
 

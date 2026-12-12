@@ -63,12 +63,25 @@ internal static class AstralSkillCatalog
             Mage, 16, 751, 673, 12, 6m, 0.5m, "бл/с")
     };
 
+    internal static bool TryGetStatValue(string id, int rank, out float value)
+    {
+        foreach (Skill skill in Skills)
+        {
+            if (skill.Id == id)
+                return skill.TryGetStatValue(rank, out value);
+        }
+
+        value = 0f;
+        return false;
+    }
+
     private static Skill Stat(string id, string name, string icon, string description, string branch, int parent,
         float x, float y, int max, decimal initial, decimal increment, string unit)
     {
         string Format(decimal amount) => amount.ToString("0.#", Russian) + (unit.Length == 0 ? "" : "\u00A0" + unit);
         return new Skill(id, name, icon, description, branch, parent, x, y, max, "Характеристика",
-            "+" + Format(increment), level => Format(initial + level * increment));
+            "+" + Format(increment), level => Format(initial + level * increment),
+            statValue: level => (float)(initial + level * increment));
     }
 
     private static Skill Bonus(string id, string name, string icon, string description, string branch, int parent,
@@ -90,6 +103,7 @@ internal static class AstralSkillCatalog
     internal sealed class Skill
     {
         private readonly Func<int, string> formatValue;
+        private readonly Func<int, float> statValue;
 
         internal string Id { get; }
         internal string Name { get; }
@@ -105,7 +119,8 @@ internal static class AstralSkillCatalog
         internal string[] Progression { get; }
 
         internal Skill(string id, string name, string icon, string description, string branch, int parent, float x,
-            float y, int max, string type, string step, Func<int, string> formatValue, string[] progression = null)
+            float y, int max, string type, string step, Func<int, string> formatValue,
+            string[] progression = null, Func<int, float> statValue = null)
         {
             Id = id;
             Name = name;
@@ -119,9 +134,16 @@ internal static class AstralSkillCatalog
             Type = type;
             Step = step;
             this.formatValue = formatValue;
+            this.statValue = statValue;
             Progression = progression ?? Array.Empty<string>();
         }
 
         internal string Value(int level) => formatValue(Math.Max(0, Math.Min(Max, level)));
+
+        internal bool TryGetStatValue(int rank, out float value)
+        {
+            value = statValue == null ? 0f : statValue(Math.Clamp(rank, 0, Max));
+            return statValue != null;
+        }
     }
 }
