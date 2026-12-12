@@ -12,10 +12,9 @@ public class PlayerWandInput : MonoBehaviour
     private Rigidbody body;
     private WandEffect wandEffect;
     private Workshop workshop;
-    private UpgradeTree upgrades;
     private WorkshopMenu menu;
     private bool menuOpen;
-    private int workshopClosedFrame = -1;
+    private int workshopEscapeHandledFrame = -1;
     private float previousTimeScale;
     private bool resumeController;
     private bool resumeWandEffect;
@@ -35,7 +34,6 @@ public class PlayerWandInput : MonoBehaviour
             wandAnimator = GetComponentInChildren<WandAnimator>();
         if (wandAnimator != null)
             wandEffect = wandAnimator.GetComponent<WandEffect>();
-        upgrades = new UpgradeTree(stats);
     }
 
     private void Start() => workshop = Workshop.Create(transform.position);
@@ -51,11 +49,13 @@ public class PlayerWandInput : MonoBehaviour
     private void Update()
     {
         bool nearby = IsAlive && workshop != null && workshop.CanInteract(stats);
-        if (menuOpen && (!nearby || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)))
+        if (menuOpen && !nearby)
             CloseWorkshop();
+        else if (menuOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            ConsumeWorkshopEscape();
 
         if (nearby && menu == null)
-            menu = WorkshopMenu.Create(stats, workshop, upgrades, CloseWorkshop);
+            menu = WorkshopMenu.Create(stats, workshop, CloseWorkshop);
         if (menu != null)
             menu.SetHintVisible(nearby && !menuOpen);
     }
@@ -106,7 +106,7 @@ public class PlayerWandInput : MonoBehaviour
             return;
 
         if (menu == null)
-            menu = WorkshopMenu.Create(stats, workshop, upgrades, CloseWorkshop);
+            menu = WorkshopMenu.Create(stats, workshop, CloseWorkshop);
         if (!menu.isActiveAndEnabled)
             return;
         menu.Show();
@@ -134,9 +134,15 @@ public class PlayerWandInput : MonoBehaviour
 
     internal bool ConsumeWorkshopEscape()
     {
-        CloseWorkshop();
-        // The workshop can also handle Escape in its own Update before the pause menu.
-        return workshopClosedFrame == Time.frameCount;
+        // Player input and the pause menu may both observe this key in either update order.
+        if (workshopEscapeHandledFrame == Time.frameCount) return true;
+        if (!menuOpen) return false;
+
+        workshopEscapeHandledFrame = Time.frameCount;
+        if (!IsAlive || workshop == null || !workshop.CanInteract(stats) ||
+            menu == null || !menu.TryBackFromTree())
+            CloseWorkshop();
+        return true;
     }
 
     internal void SetDeathLocked(bool locked)
@@ -165,7 +171,7 @@ public class PlayerWandInput : MonoBehaviour
             return;
 
         menuOpen = false;
-        workshopClosedFrame = Time.frameCount;
+        workshopEscapeHandledFrame = Time.frameCount;
         if (Time.timeScale == 0f)
             Time.timeScale = previousTimeScale;
         if (menu != null)

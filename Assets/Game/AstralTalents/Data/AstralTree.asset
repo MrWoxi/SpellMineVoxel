@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b2bd38426a3cac468665be21cb4a81f, type: 3}
+  m_Name: AstralTree
+  m_EditorClassIdentifier: Assembly-CSharp::AstralTalents.SkillTreeDefinition
+  pointBudget: 20
+  startingSelection: inertia
+  skills:
+  - {fileID: 11400000, guid: cd9a5af5844dd2248876d713d677ecc7, type: 2}
+  - {fileID: 11400000, guid: 9d586e0c64072824f9e251b952910c6c, type: 2}
+  - {fileID: 11400000, guid: 3e807567ebf70b148be8216573afe343, type: 2}
+  - {fileID: 11400000, guid: 6c916a800ac937745b3ae596bb5a8b25, type: 2}
+  - {fileID: 11400000, guid: 009f502839a771344be93cb92134ef1f, type: 2}
+  - {fileID: 11400000, guid: f8393753809e3964681631afc7d56d9c, type: 2}
+  - {fileID: 11400000, guid: 22505a5fadccf5c42947f6ed2f11ed64, type: 2}
+  - {fileID: 11400000, guid: c9862d94aa790d74f84e5e7b3ce43a02, type: 2}
+  - {fileID: 11400000, guid: 720d6b5b988732f42a1e8d2816ff3ce6, type: 2}
+  - {fileID: 11400000, guid: 441091e3784d2654b84e14999b58579c, type: 2}
+  - {fileID: 11400000, guid: 5dff5212ebfbc8145a6538fe2b73059b, type: 2}
+  - {fileID: 11400000, guid: 2cf3a4d566cd03949bb116492ca5c3aa, type: 2}
+  - {fileID: 11400000, guid: b8b8f91e8c298b342b60652563071f1c, type: 2}
+  - {fileID: 11400000, guid: 902af72ac4b88ea489d6138e05b8d3f7, type: 2}
+  - {fileID: 11400000, guid: aa22b3f7e36259c4fb3da0753dd1cf10, type: 2}
+  - {fileID: 11400000, guid: 69bd2b42e4204654287d4276c93d7f5d, type: 2}
+  - {fileID: 11400000, guid: 6a3981d391f1f7d4ebdd19fc1f810b10, type: 2}
+  - {fileID: 11400000, guid: f7880b2342e18ef4db490379971e4d9f, type: 2}
+  - {fileID: 11400000, guid: 98b113e17d89f7c448fc688ce64caafb, type: 2}
+  - {fileID: 11400000, guid: 09d2de70a2bfa974b95ae73a08cff38a, type: 2}
+  - {fileID: 11400000, guid: 9a83a10e9f190854088b9471dc161465, type: 2}
+  - {fileID: 11400000, guid: 95a2e318b780ed949941e1fb81dc36ac, type: 2}
+  - {fileID: 11400000, guid: 098d87238a4445b478106251904ebe18, type: 2}
+  - {fileID: 11400000, guid: aaf33d98369b29543b6187b0a8d0b22d, type: 2}
+  - {fileID: 11400000, guid: 5795d434ef9800c468f994fe000b3806, type: 2}
+  - {fileID: 11400000, guid: 2c84cc69e73b30b4a9c3c4682d9c2a44, type: 2}
+  - {fileID: 11400000, guid: d749feadfa63ae640b137afb05d358cb, type: 2}
+  - {fileID: 11400000, guid: 2d681faff48227f409dc0a5851453403, type: 2}
+  - {fileID: 11400000, guid: 2cfdb265f2cd10c409d505336d2cc77c, type: 2}
+  - {fileID: 11400000, guid: b78e28c7bd5564044b687667603af697, type: 2}
+  - {fileID: 11400000, guid: b0844c4f1934c1845926e633bd7043e3, type: 2}
+  - {fileID: 11400000, guid: 7e365e092d0f01544827625199262279, type: 2}
+  - {fileID: 11400000, guid: 53fb18ed6ab8ad7479c7dd2ef42fab39, type: 2}
+  - {fileID: 11400000, guid: 581abb3caf37fc2468aae4e255af5896, type: 2}
+  - {fileID: 11400000, guid: 908995797980f844d8d39874546eb97f, type: 2}
+  - {fileID: 11400000, guid: 45fd2e0d49d296d4fa81351e8a3815ec, type: 2}
+  - {fileID: 11400000, guid: db13e406de198b9499f838efbfcc75a3, type: 2}
+  startingSkills:
+  - {fileID: 11400000, guid: 9d586e0c64072824f9e251b952910c6c, type: 2}
+  - {fileID: 11400000, guid: 720d6b5b988732f42a1e8d2816ff3ce6, type: 2}
+  - {fileID: 11400000, guid: 69bd2b42e4204654287d4276c93d7f5d, type: 2}
+  stamp: {fileID: 21300000, guid: 4da143311a50e7e4696187d0c9d92ea5, type: 3}
+  ornament: {fileID: 21300000, guid: 9758d0a4d4187994da656cf957e37ded, type: 3}
+  outline: {fileID: 21300000, guid: 928e4c2d38c96c64da4b3fbb774ef142, type: 3}
+  emptyDot: {fileID: 21300000, guid: bc12471dbfc33a645abf734fb3c8570b, type: 3}
+  filledDot: {fileID: 21300000, guid: 92d2be36b93025444bbdd3fa5131b733, type: 3}
+  lockIcon: {fileID: 21300000, guid: ab1250d106583ed499c4099166c1f228, type: 3}
+  panelFrame: {fileID: 21300000, guid: f5f2053563e641545a78ae3e1b04d79d, type: 3}
+  gold: {r: 0.9843137, g: 0.7254902, b: 0.32941177, a: 1}
+  closedFace: {r: 0.24313726, g: 0.20784314, b: 0.27450982, a: 1}
+  closedInk: {r: 0.60784316, g: 0.67058825, b: 0.69803923, a: 1}
+  paper: {r: 0.99215686, g: 0.79607844, b: 0.6901961, a: 1}
+  dark: {r: 0.18039216, g: 0.13333334, b: 0.18431373, a: 1}

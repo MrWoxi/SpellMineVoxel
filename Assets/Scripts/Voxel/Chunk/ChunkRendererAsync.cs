@@ -249,7 +249,7 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void GenerateSideZ_Back(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType;  Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);
@@ -264,7 +264,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideZ_Forward(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType; Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);
@@ -279,7 +279,7 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void GenerateSideX_Left(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType; Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);
@@ -293,7 +293,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideX_Right(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType; Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);
@@ -308,7 +308,7 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void GenerateSideY_Down(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType; Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);
@@ -322,7 +322,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideY_Up(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        float index = (float)blockType; Vector4 color = BlockTypeExtensions.GetColor(blockType);
+        Vector4 color = blockType.GetTerrainMaterialData();
         uv3s.Add(color);
         uv3s.Add(color);
         uv3s.Add(color);

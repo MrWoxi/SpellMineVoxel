@@ -72,13 +72,16 @@ namespace SpellMineVoxel.Enemies
 
         internal void PlayAttack()
         {
-            if (speaker == null || attackClip == null || Time.timeScale <= 0f || !PlayerWithin(AttackRange)) return;
+            AudioClip cue = attackClip;
+            if (enemy != null && enemy.Definition != null && enemy.Definition.kind != EnemyKind.Bomber)
+                cue = AudioManager.Instance?.EnemyWindup(enemy.Definition.kind == EnemyKind.Archer) ?? cue;
+            if (speaker == null || cue == null || Time.timeScale <= 0f || !PlayerWithin(AttackRange)) return;
             if (current == Cue.Combat && speaker.isPlaying) return;
             if (current != Cue.None && !speaker.isPlaying) ReleaseVoice();
             if (activeCombat >= CombatVoices) return;
 
             ReleaseVoice();
-            Play(attackClip, Cue.Combat, 0.72f, AttackRange, 90);
+            Play(cue, Cue.Combat, 0.72f, AttackRange, 90);
             nextPresence = Mathf.Max(nextPresence, Time.time + 1.2f);
         }
 

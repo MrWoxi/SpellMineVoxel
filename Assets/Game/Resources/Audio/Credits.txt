@@ -1,0 +1,40 @@
+Ambience (wind):
+Окружение_1 (environment_1.mp3) : https://pixabay.com/ru/sound-effects/%D0%B3%D0%BE%D1%80%D0%BE%D0%B4-house-terrace-wind-ambience-soundque-field-recording-445579/
+Окружение_2 (environment_2.mp3): https://pixabay.com/ru/sound-effects/%D0%BF%D1%80%D0%B8%D1%80%D0%BE%D0%B4%D0%B0-wind-and-mosquito-%D0%B2%D0%B5%D1%82%D0%B5%D1%80-%D0%B8-%D0%BA%D0%BE%D0%BC%D0%B0%D1%80-7714/
+
+
+
+Explosions (rock break):
+Взрыв_слабый_1 (explosion_weak_1.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-debris-break-253779/
+Взрыв_слабый_2 (explosion_weak_2.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-small-rock-break-194553/
+Взрыв_средний (explosion_medium.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-debris-break-2-457507/
+Взрыв_сильный_1 (explosion_powerful_1.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-rock-break-hard-184891/
+Взрыв_сильный_2 (explosion_powerful_2.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-debris-break-3-457508/
+
+
+
+Archer (archer):
+Лук_натяжение (bow_tension.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-shooting-arrow-game-sound-effect-379234/
+Лук_выстрел (bow_shot.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-arrow-swish-03-306040/
+
+
+
+Swordman (sword):
+Меч_взмах (sword_swing.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-clean-fast-swooshaiff-14784/
+Меч_удар (sword_strike.mp3) : https://pixabay.com/ru/sound-effects/%D0%BA%D0%B8%D0%BD%D0%BE-%D0%B8-%D1%81%D0%BF%D0%B5%D1%86%D1%8D%D1%84%D1%84%D0%B5%D0%BA%D1%82%D1%8B-sword-slash-with-metallic-impact-185435/
+
+
+
+Menu (background atmosphere):
+Фон_меню (menu_background_music.mp3) : ?
+
+
+
+Game (background atmosphere):
+Фон_игра (game_background_music.mp3) : https://pixabay.com/ru/sound-effects/%D1%83%D0%B6%D0%B0%D1%81%D1%82%D0%B8%D0%BA-mystical-dark-soundscape-345817/
+
+
+
+UI (ui button):
+Наведение (ui_hover.mp3) : https://pixabay.com/ru/sound-effects/app-interface-click-2-476372/
+Клик (ui_click.mp3) : ?

@@ -27,6 +27,21 @@ public enum BlockType : byte
 
 public static class BlockTypeExtensions
 {
+    // The chunk shader reads UV3.w as a texture family, not opacity.
+    // Keep UI swatches and destruction particles on the regular RGBA color path.
+    internal static Vector4 GetTerrainMaterialData(this BlockType type)
+    {
+        Vector4 data = type.GetColor();
+        data.w = type switch
+        {
+            BlockType.Stone or BlockType.Bedrock => 1,
+            BlockType.Grass => 2,
+            >= BlockType.Coal and <= BlockType.Luminite => 3,
+            _ => 0,
+        };
+        return data;
+    }
+
     public static Vector4 GetColor(this BlockType type)
     {
         return type switch

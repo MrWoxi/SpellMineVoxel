@@ -22,6 +22,7 @@ public sealed class SettingsAudio : MonoBehaviour
         AudioListener.volume = master;
         musicVolume = music;
         effectsVolume = effects;
+        AudioManager.Instance?.ApplyVolumes(music, effects);
         VolumeChanged?.Invoke(music, effects);
     }
 

@@ -36,7 +36,7 @@ public class AudioButton : MonoBehaviour, IPointerEnterHandler
     {
         if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlaySound(HoverFx);
+            AudioManager.Instance.PlayUi(false, HoverFx);
         }
     }
 
@@ -44,7 +44,7 @@ public class AudioButton : MonoBehaviour, IPointerEnterHandler
     {
         if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlaySound(ClickFx);
+            AudioManager.Instance.PlayUi(true, ClickFx);
         }
     }
 }

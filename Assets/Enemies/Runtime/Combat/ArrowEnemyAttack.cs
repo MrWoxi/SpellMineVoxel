@@ -40,8 +40,10 @@ namespace SpellMineVoxel.Enemies
             if (arrows == null || !TryAim(owner, target, gravity, out Vector3 from, out var velocity, out float flightTime))
                 return false;
             velocity = ArrowBallistics.ApplySpread(velocity, Random.insideUnitCircle, owner.Definition.arrowSpreadDegrees);
-            return arrows.Fire(owner.ArrowPrefab, from, velocity, gravity, flightTime + 0.5f,
+            bool fired = arrows.Fire(owner.ArrowPrefab, from, velocity, gravity, flightTime + 0.5f,
                 owner.Definition.damage, target, owner.WorldMask, owner);
+            if (fired) AudioManager.Instance?.PlayEnemyRelease(true, from);
+            return fired;
         }
     }
 }
