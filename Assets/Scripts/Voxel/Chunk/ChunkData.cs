@@ -10,44 +10,66 @@ public class ChunkData
     public Vector3Int ChunkPosition;
     public int ActiveBlockCount = -1;
     public BlockType[] Blocks = null;
-    public bool[] IsStandBlocks = null;
+    private bool[] standBlocks;
+    internal int SolidFaces { get; private set; }
 
+    public bool[] IsStandBlocks
+    {
+        get
+        {
+            if (standBlocks != null) return standBlocks;
+            standBlocks = new bool[CountBloks];
+            if (Blocks == null) return standBlocks;
+            for (int i = 0; i < CountBloks; i++) standBlocks[i] = Blocks[i] != BlockType.Air;
+            return standBlocks;
+        }
+        set => standBlocks = value;
+    }
 
     public ChunkData() { }
 
-    public ChunkData(BlockType[] _Blocks, Vector3Int _ChunkPosition)
-    {
-        IsStandBlocks = new bool[CountBloks];
-        Blocks = _Blocks;
-        ChunkPosition = _ChunkPosition;
+    public ChunkData(BlockType[] _Blocks, Vector3Int _ChunkPosition) : this(_Blocks, _ChunkPosition, -1) { }
 
-        if (Blocks != null)
-        {
-            for (int i = 0; i < CountBloks; i++)
-            {
-                if (Blocks[i] != BlockType.Air)
-                {
-                    IsStandBlocks[i] = true;
-                }
-            }
-        }
-    }
     public ChunkData(BlockType[] _Blocks, Vector3Int _ChunkPosition, int _ActiveBlockCount)
     {
-        IsStandBlocks = new bool[CountBloks];
         Blocks = _Blocks;
         ChunkPosition = _ChunkPosition;
         ActiveBlockCount = _ActiveBlockCount;
-        if (Blocks != null)
+        UpdateSolidFaces(Blocks);
+    }
+
+    internal void UpdateSolidFaces(BlockType[] blocks)
+    {
+        SolidFaces = 0;
+        if (blocks == null || ActiveBlockCount == 0) return;
+        if (ActiveBlockCount == CountBloks)
         {
-            for (int i = 0; i < CountBloks; i++)
-            {
-                if (Blocks[i] != BlockType.Air)
-                {
-                    IsStandBlocks[i] = true;
-                }
-            }
+            SolidFaces = (1 << 6) - 1;
+            return;
         }
+
+        for (int face = 0; face < 6; face++)
+        {
+            bool solid = true;
+            for (int cell = 0; cell < ChunkSize * ChunkSize; cell++)
+            {
+                if (blocks[FaceIndex(face, cell)] != BlockType.Air) continue;
+                solid = false;
+                break;
+            }
+            if (solid) SolidFaces |= 1 << face;
+        }
+    }
+
+    // Face pairs use the same order as ChunkManager.NeighborDirections.
+    internal static int FaceIndex(int face, int cell)
+    {
+        int u = cell & (ChunkSize - 1);
+        int v = cell / ChunkSize;
+        int boundary = (face & 1) == 0 ? ChunkSize - 1 : 0;
+        if (face < 2) return Index.GetIndex(boundary, u, v);
+        if (face < 4) return Index.GetIndex(u, boundary, v);
+        return Index.GetIndex(u, v, boundary);
     }
 
 }

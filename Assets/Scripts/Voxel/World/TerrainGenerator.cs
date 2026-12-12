@@ -18,6 +18,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     }
 
     private readonly BlockType[] solidChunkVoxelData = new BlockType[ChunkData.CountBloks];
+    private readonly BlockType[] airChunkVoxelData = new BlockType[ChunkData.CountBloks];
     private volatile TerrainSnapshot snapshot;
 
     protected override void Awake()
@@ -36,17 +37,19 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, worldSeed, caveEntrance);
     }
 
+    public float GetSurfaceHeight(float x, float z) => snapshot.GetHeight(x, z);
+
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
     {
         TerrainSnapshot terrain = snapshot;
-        var blocks = new BlockType[ChunkData.CountBloks];
         float bottomY = chunkPosition.y;
         float topY = (long)chunkPosition.y + (ChunkData.ChunkSize - 1);
 
         // Snow can extend almost one block above the sampled height.
         if (terrain.HighestSurfaceHeight - bottomY <= -1f)
-            return new ChunkData(blocks, chunkPosition, 0);
+            return new ChunkData(airChunkVoxelData, chunkPosition, 0);
 
+        var blocks = new BlockType[ChunkData.CountBloks];
         // Ground covers the four blocks immediately below the sampled height.
         if (terrain.LowestSurfaceHeight - topY > 4f)
         {
