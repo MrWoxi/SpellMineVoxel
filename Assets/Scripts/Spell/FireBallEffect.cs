@@ -1,3 +1,4 @@
+using SpellMineVoxel.Enemies;
 using UnityEngine;
 
 public class FireBallEffect : MonoBehaviour
@@ -5,6 +6,7 @@ public class FireBallEffect : MonoBehaviour
     public float Lifetime = 10f;
 
     [SerializeField] private LayerMask destroyableLayers;
+    [SerializeField] private bool manualDetonation;
 
     Explosion explosion;
     ExplosionParticles explosionParticles;
@@ -13,17 +15,20 @@ public class FireBallEffect : MonoBehaviour
 
     private void Awake()
     {
+        destroyableLayers |= 1 << CombatLayers.Enemy;
         explosionParticles = GetComponent<ExplosionParticles>();
         explosion = GetComponent<Explosion>();
     }
     private void OnCollisionEnter(Collision collision)
     {
-        if (((1 << collision.gameObject.layer) & destroyableLayers) == 0) return;
+        if (manualDetonation || ((1 << collision.gameObject.layer) & destroyableLayers) == 0) return;
 
         ExplodeAndDestroy(collision.contacts[0].point, true);
     }
     private void FixedUpdate()
     {
+        if (manualDetonation) return;
+
         Lifetime -= Time.fixedDeltaTime;
         if (Lifetime < 0)
         {

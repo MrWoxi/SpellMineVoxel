@@ -169,6 +169,26 @@ public class PlayerController : MonoBehaviour
         jumpPressed = false;
     }
 
+    internal void ResetForRespawn(Vector3 position, Quaternion rotation)
+    {
+        isFlying = false;
+        jumpPressed = false;
+        sprintPressed = false;
+        lastJumpTime = float.NegativeInfinity;
+        moveInput = Vector2.zero;
+        lookInput = Vector2.zero;
+
+        rb.position = position;
+        rb.rotation = rotation;
+        transform.SetPositionAndRotation(position, rotation);
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.useGravity = true;
+
+        currentPitch = 0f;
+        cameraTransform.localRotation = Quaternion.identity;
+    }
+
     public void ApplyLookSettings()
     {
         mouseSensitivity = Mathf.Clamp(SettingsStorage.MouseSensitivity, .05f, 1f);

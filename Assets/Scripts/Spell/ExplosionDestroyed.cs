@@ -1,25 +1,31 @@
 using System.Collections.Generic;
+using SpellMineVoxel.Enemies;
 using UnityEngine;
 
 public class ExplosionDestroyed : Explosion
 {
+    private readonly HashSet<EnemyHealth> damaged = new();
 
     public override void Explode()
     {
-        Collider[] overlappedColliders = Physics.OverlapSphere(transform.position, data.Radius);
+        Vector3 point = transform.position;
+        Collider[] overlappedColliders = Physics.OverlapSphere(point, data.Radius);
         if (MainChunkManager != null)
         {
-            float worldRadius = data.Radius;
-            Vector3 worldHitPoint = transform.position;
-            MainChunkManager.DestroyBlocksInChunks(worldRadius, worldHitPoint, data.Force);
+            _ = MainChunkManager.DestroyBlocksInChunks(data.Radius, point, data.Force);
         }
 
-
+        damaged.Clear();
+        var damage = new DamageInfo(1f, Faction.Player, point);
         foreach (Collider col in overlappedColliders)
         {
             Rigidbody rb = col.GetComponent<Rigidbody>();
             if (rb != null && rb.isKinematic != true)
-                rb.AddExplosionForce(data.Force, transform.position, data.Radius, 0);
+                rb.AddExplosionForce(data.Force, point, data.Radius, 0);
+
+            EnemyHealth enemy = col.GetComponentInParent<EnemyHealth>();
+            if (enemy != null && damaged.Add(enemy))
+                enemy.TakeDamage(damage);
         }
     }
 }
