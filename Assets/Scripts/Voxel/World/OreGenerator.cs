@@ -56,6 +56,8 @@ internal sealed class OreVeins
         amplitude = ore.NoiseSettings.Amplitude;
     }
 
+    internal bool SpawnsAtHeight(float worldY) => worldY >= minHeight && worldY < maxHeight;
+
     internal void FillChunk(BlockType[] blocks, Vector3Int origin)
     {
         const int lastBlock = ChunkData.ChunkSize - 1;

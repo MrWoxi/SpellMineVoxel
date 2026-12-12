@@ -29,6 +29,9 @@ public class ExplosionDestroyed : Explosion
 
     public override void Explode() => Explode(transform.position);
 
+    // A ricochet uses the same effects and caster, but each impact is a separate blast.
+    internal void PrepareNextBounce() => exploded = false;
+
     public override void Explode(Vector3 point)
     {
         if (exploded) return;
@@ -45,7 +48,10 @@ public class ExplosionDestroyed : Explosion
         foreach (Collider col in Physics.OverlapSphere(point, radius))
         {
             Rigidbody body = col.GetComponent<Rigidbody>();
-            if (body != null && !body.isKinematic && body.GetComponentInParent<PlayerStats>() == null)
+            // Secondary projectiles can start inside a blast, so its debris impulse must not
+            // redirect them (or accumulate on the same projectile during a ricochet).
+            if (body != null && !body.isKinematic && !body.TryGetComponent<FireBallEffect>(out _) &&
+                body.GetComponentInParent<PlayerStats>() == null)
                 body.AddExplosionForce(data.Force, point, radius, 0);
 
             EnemyHealth enemy = col.GetComponentInParent<EnemyHealth>();

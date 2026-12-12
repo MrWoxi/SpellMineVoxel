@@ -36,6 +36,33 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, worldSeed, caveEntrance);
     }
 
+    // Alchemy uses the same validated ores and depth bands as the live world, not the shop catalogue.
+    internal bool TryRollOreAtHeight(float worldY, out BlockType ore)
+    {
+        ore = BlockType.Air;
+        OreVeins[] veins = snapshot?.OreVeins;
+        if (veins == null) return false;
+
+        int totalWeight = 0;
+        foreach (OreVeins vein in veins)
+            if (vein.SpawnsAtHeight(worldY))
+                totalWeight += Math.Min(100, vein.Chance);
+
+        if (totalWeight == 0) return false;
+
+        int roll = UnityEngine.Random.Range(0, totalWeight);
+        foreach (OreVeins vein in veins)
+        {
+            if (!vein.SpawnsAtHeight(worldY)) continue;
+            roll -= Math.Min(100, vein.Chance);
+            if (roll >= 0) continue;
+            ore = vein.Type;
+            return true;
+        }
+
+        return false;
+    }
+
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
     {
         TerrainSnapshot terrain = snapshot;

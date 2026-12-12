@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,6 +11,10 @@ public class WandEffectDestroyed : WandEffect
 
     readonly List<FireBallEffect> activeFireBalls = new List<FireBallEffect>();
     double nextShotTime;
+    int paidShotsSinceNova;
+    int novaLife;
+    const float BurstDelay = 0.2f;
+    const float EchoDelay = 0.3f;
 
     protected override void Awake()
     {
@@ -48,11 +54,73 @@ public class WandEffectDestroyed : WandEffect
             || particles.SoundPrefab == null || !particles.SoundPrefab.TryGetComponent<AudioSource>(out _))
             return false;
 
-        Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+        // ManaUpdate listeners can synchronously call back into the wand.
+        nextShotTime = Time.timeAsDouble + 1.0 / playerStats.SpeedAttackInSecond;
+        int castingLife = playerStats.LifeVersion;
+        if (!playerStats.TrySpendMana(prefabData.Cost))
+        {
+            nextShotTime = Time.timeAsDouble;
+            return false;
+        }
+        if (!SameLife(castingLife)) return true;
+
+        int nova = playerStats.AstralRank("nova");
+        float radius = playerStats.RadiusAttack;
+        if (novaLife != castingLife)
+        {
+            novaLife = castingLife;
+            paidShotsSinceNova = 0;
+        }
+        if (nova > 0 && ++paidShotsSinceNova >= 12 - 2 * nova)
+        {
+            paidShotsSinceNova = 0;
+            radius += 5f;
+        }
+
+        float speed = playerStats.SpeedBulletInSecond;
+        int acceleration = playerStats.AstralRank("acceleration");
+        float accelerationStep = acceleration > 0 ? 25f - 5f * acceleration : 0f;
+        int echoes = playerStats.AstralRank("echo");
+        int shards = 2 * playerStats.AstralRank("cluster");
+        int bounces = playerStats.AstralRank("ricochet");
+        int pairs = playerStats.AstralRank("multi");
+        int bursts = playerStats.AstralRank("burst");
+        float projectileRadius = GetProjectileRadius(prefabCollider);
         int impactMask = prefabEffect.ImpactMask;
+        Action<Vector3, Vector3, float> firstImpact = null;
+        if (echoes > 0 || shards > 0)
+        {
+            firstImpact = (point, normal, blastRadius) =>
+            {
+                if (this == null || !gameObject.activeInHierarchy || !SameLife(castingLife)) return;
+                if (shards > 0) SpawnShards(prefabData, point, normal, blastRadius, speed, projectileRadius, shards);
+                if (echoes > 0) StartCoroutine(RepeatExplosion(prefabData, point, normal, blastRadius, echoes, castingLife));
+            };
+        }
+
+        LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, bounces, 0f, firstImpact);
+        for (int pair = 1; pair <= pairs; pair++)
+        {
+            if (!SameLife(castingLife)) break;
+            LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, 0, -6f * pair);
+            if (!SameLife(castingLife)) break;
+            LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, 0, 6f * pair);
+        }
+        if (bursts > 0 && SameLife(castingLife))
+            StartCoroutine(FireBurst(prefabData, projectileRadius, impactMask, playerStats.RadiusAttack, speed, bursts, castingLife));
+        return true;
+    }
+
+    private bool SameLife(int castingLife) =>
+        playerStats != null && playerStats.isActiveAndEnabled && playerStats.Hp > 0f && playerStats.LifeVersion == castingLife;
+
+    private void LaunchAimed(FireBallData prefabData, float projectileRadius, int impactMask, float radius,
+        float speed, float accelerationStep, int bounces, float yaw, Action<Vector3, Vector3, float> firstImpact = null)
+    {
+        Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+        if (yaw != 0f) ray.direction = Quaternion.AngleAxis(yaw, mainCamera.transform.up) * ray.direction;
         bool aimHit = Physics.Raycast(ray, out RaycastHit hit, 100f, impactMask, QueryTriggerInteraction.Ignore);
         Vector3 aimPoint = aimHit ? hit.point : ray.GetPoint(100f);
-        float projectileRadius = GetProjectileRadius(prefabCollider);
         Vector3 launchOffset = muzzle.forward * forwardOffset;
         Vector3 spawnPosition = muzzle.position + launchOffset;
         // At point-blank range the offset muzzle may already be past the aimed surface.
@@ -66,38 +134,83 @@ public class WandEffectDestroyed : WandEffect
         if (Vector3.Dot(direction, ray.direction) <= 0f)
             direction = ray.direction;
 
-        FireBallData data = Instantiate(prefabData, spawnPosition, Quaternion.LookRotation(direction));
-        var effect = data.GetComponent<FireBallEffect>();
-        data.Radius = playerStats.RadiusAttack;
-        data.Speed = playerStats.SpeedBulletInSecond;
-        data.GetComponent<ExplosionDestroyed>().SetCaster(playerStats);
-        if (!burstOnLaunch)
-        {
-            Collider projectile = data.GetComponent<SphereCollider>();
-            foreach (Collider ownCollider in playerStats.GetComponentsInChildren<Collider>())
-                Physics.IgnoreCollision(projectile, ownCollider);
-            data.GetComponent<Rigidbody>().linearVelocity = direction * data.Speed;
-        }
-
-        // ManaUpdate listeners can synchronously call back into the wand.
-        nextShotTime = Time.timeAsDouble + 1.0 / playerStats.SpeedAttackInSecond;
-        if (!playerStats.TrySpendMana(prefabData.Cost))
-        {
-            nextShotTime = Time.timeAsDouble;
-            data.gameObject.SetActive(false);
-            Destroy(data.gameObject);
-            return false;
-        }
-
+        var effect = SpawnProjectile(prefabData, spawnPosition, direction, radius, speed, accelerationStep, bounces, firstImpact);
         if (burstOnLaunch)
-        {
-            effect.ExplodeAndDestroy(spawnPosition, true);
-            return true;
-        }
+            effect.HitSurface(launchHit.point, launchHit.normal);
+    }
+
+    private FireBallEffect SpawnProjectile(FireBallData prefabData, Vector3 position, Vector3 direction, float radius,
+        float speed, float accelerationStep = 0f, int bounces = 0, Action<Vector3, Vector3, float> firstImpact = null,
+        float scale = 1f)
+    {
+        FireBallData data = Instantiate(prefabData, position, Quaternion.LookRotation(direction));
+        data.transform.localScale *= scale;
+        data.Radius = radius;
+        data.Speed = speed;
+        data.GetComponent<ExplosionDestroyed>().SetCaster(playerStats);
+        var effect = data.GetComponent<FireBallEffect>();
+        var projectile = data.GetComponent<SphereCollider>();
+        foreach (Collider ownCollider in playerStats.GetComponentsInChildren<Collider>())
+            Physics.IgnoreCollision(projectile, ownCollider);
+
+        Vector3 velocity = direction * speed;
+        data.GetComponent<Rigidbody>().linearVelocity = velocity;
+        effect.ConfigureAstral(accelerationStep, bounces, velocity, playerStats, firstImpact);
 
         activeFireBalls.RemoveAll(ball => ball == null);
+        // The extra shots share a muzzle and must not knock each other off course.
+        foreach (var other in activeFireBalls)
+        {
+            if (other.TryGetComponent(out SphereCollider otherCollider) && otherCollider.enabled)
+                Physics.IgnoreCollision(projectile, otherCollider);
+        }
         activeFireBalls.Add(effect);
-        return true;
+        return effect;
+    }
+
+    private IEnumerator FireBurst(FireBallData prefabData, float projectileRadius, int impactMask,
+        float radius, float speed, int count, int castingLife)
+    {
+        var delay = new WaitForSeconds(BurstDelay);
+        for (int i = 0; i < count; i++)
+        {
+            yield return delay;
+            if (!SameLife(castingLife) || muzzle == null || mainCamera == null)
+                yield break;
+            LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, 0f, 0, 0f);
+        }
+    }
+
+    private IEnumerator RepeatExplosion(FireBallData prefabData, Vector3 point, Vector3 normal, float radius,
+        int count, int castingLife)
+    {
+        var delay = new WaitForSeconds(EchoDelay);
+        for (int i = 1; i <= count; i++)
+        {
+            yield return delay;
+            if (!SameLife(castingLife)) yield break;
+
+            var center = point - normal * (3f * i);
+            // Instantiate only for the existing damage/terrain/particles path; never launch a live echo projectile.
+            var data = Instantiate(prefabData, center, Quaternion.identity);
+            data.Radius = radius;
+            data.GetComponent<ExplosionDestroyed>().SetCaster(playerStats);
+            data.GetComponent<FireBallEffect>().ExplodeAndDestroy(center, true);
+        }
+    }
+
+    private void SpawnShards(FireBallData prefabData, Vector3 point, Vector3 normal, float radius, float speed,
+        float projectileRadius, int count)
+    {
+        Vector3 tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+        Vector3 origin = point + normal * (projectileRadius * 0.5f + FireBallEffect.ContactOffset);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 around = Quaternion.AngleAxis(360f * i / count, normal) * tangent;
+            Vector3 direction = (normal + 1.25f * around).normalized;
+            SpawnProjectile(prefabData, origin, direction, Mathf.Max(1f, 0.45f * radius), 0.65f * speed, scale: 0.5f)
+                .Lifetime = 1.25f;
+        }
     }
 
     private bool TryGetMuzzleImpact(Vector3 launchOffset, float radius, int mask, out RaycastHit hit)
