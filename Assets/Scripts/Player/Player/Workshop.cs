@@ -13,8 +13,8 @@ public sealed class Workshop : MonoBehaviour
     public static IReadOnlyList<BlockType> OreTypes { get; } = Array.AsReadOnly(new[]
     {
         BlockType.Coal, BlockType.Copper, BlockType.Tin, BlockType.Iron, BlockType.Silver,
-        BlockType.Gold, BlockType.Mithril, BlockType.Orichalcum, BlockType.Adamantine,
-        BlockType.Chlorophyte, BlockType.Demonite, BlockType.Luminite
+        BlockType.Gold, BlockType.Mithril, BlockType.Orichalcum, BlockType.Chlorophyte,
+        BlockType.Adamantine, BlockType.Demonite, BlockType.Luminite
     });
 
     private bool placedOnGround;
@@ -46,8 +46,8 @@ public sealed class Workshop : MonoBehaviour
         BlockType.Gold => 10,
         BlockType.Mithril => 12,
         BlockType.Orichalcum => 15,
-        BlockType.Adamantine => 18,
-        BlockType.Chlorophyte => 22,
+        BlockType.Chlorophyte => 18,
+        BlockType.Adamantine => 22,
         BlockType.Demonite => 25,
         BlockType.Luminite => 30,
         _ => 0
@@ -55,7 +55,7 @@ public sealed class Workshop : MonoBehaviour
 
     public bool TrySell(PlayerStats player, BlockType type, int amount)
     {
-        return CanInteract(player) && player.TrySellBlocks(type, amount, GetUnitPrice(type));
+        return CanInteract(player) && player.TrySellBlocks(type, amount);
     }
 
     private IEnumerator PlaceOnGround()

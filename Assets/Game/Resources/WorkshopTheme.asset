@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e9a4363dc05daf43b665077561ae059, type: 3}
+  m_Name: WorkshopTheme
+  m_EditorClassIdentifier: Assembly-CSharp::WorkshopTheme
+  Font: {fileID: 11400000, guid: f2fdc10d5e1ef4a82a9d08ca06dfeac5, type: 2}
+  Panel: {fileID: 21300000, guid: 1811d68bbfbcb491b810595584a7fd42, type: 3}
+  Banner: {fileID: 21300000, guid: 42fcc800f19c14106b494e7c5a70b624, type: 3}
+  Rounded: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
+  Stone: {fileID: 21300000, guid: 24f55f90904747638bd8db33adcb774a, type: 3}
+  Gold: {fileID: 21300000, guid: 1f882daa1eb843648d83d86d4024a2e6, type: 3}

@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class TerrainGenerator : Singleton<TerrainGenerator>
 {
-    private const int DefaultWorldSeed = 182;
+    public int WorldSeed { get; private set; }
 
     public float BaseHeight;
     public NoiseOctaveSettings[] Octaves;
@@ -24,16 +24,19 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     {
         base.Awake();
         if (Main != this) return;
+        // Pick once per world, independently of the gameplay random sequence.
+        int? fixedSeed = TryGetComponent<OreGenerator>(out var ores) ? ores.FixedWorldSeed : null;
+        WorldSeed = fixedSeed ?? (Guid.NewGuid().GetHashCode() & int.MaxValue);
+        Debug.Log($"World seed = {WorldSeed}", this);
         Array.Fill(solidChunkVoxelData, BlockType.Stone);
         UpdateNoise();
     }
 
     public void UpdateNoise()
     {
-        bool hasOreGenerator = TryGetComponent<OreGenerator>(out var oreGenerator);
-        OreVeins[] oreVeins = hasOreGenerator ? oreGenerator.CreateSnapshot() : Array.Empty<OreVeins>();
-        int worldSeed = hasOreGenerator ? oreGenerator.WorldSeed : DefaultWorldSeed;
-        snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, worldSeed, caveEntrance);
+        OreVeins[] oreVeins = TryGetComponent<OreGenerator>(out var ores)
+            ? ores.CreateSnapshot(WorldSeed) : Array.Empty<OreVeins>();
+        snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, WorldSeed, caveEntrance);
     }
 
     public ChunkData GenerateChunkData(Vector3Int chunkPosition)
@@ -108,6 +111,9 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
 
     private sealed class TerrainSnapshot
     {
+        private const float SpawnRadius = 5f;
+        private const float BlendRadius = 10f;
+
         internal readonly float LowestSurfaceHeight;
         internal readonly float HighestSurfaceHeight;
         internal readonly OreVeins[] OreVeins;
@@ -127,7 +133,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
             for (int i = 0; i < settings.Length; i++)
             {
                 NoiseOctaveSettings octave = settings[i];
-                var noise = new FastNoiseLite();
+                var noise = new FastNoiseLite(unchecked(worldSeed + i));
                 noise.SetNoiseType(octave.NoiseType);
                 noise.SetFrequency(octave.Frequency);
                 octaves[i] = (noise, octave.Amplitude);
@@ -149,11 +155,20 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
 
         internal float GetHeight(float worldX, float worldZ)
         {
+            // The player, workshop and cave approach share a level starting area.
+            float distanceSquared = worldX * worldX + worldZ * worldZ;
+            if (distanceSquared <= SpawnRadius * SpawnRadius) return baseHeight;
+
             float height = 0f;
             foreach (var octave in octaves)
             {
                 float noise = octave.Noise.GetNoise(worldX, worldZ);
                 height += noise * noise * octave.Amplitude / 2f;
+            }
+            if (distanceSquared < BlendRadius * BlendRadius)
+            {
+                float t = ((float)Math.Sqrt(distanceSquared) - SpawnRadius) / (BlendRadius - SpawnRadius);
+                height *= t * t * (3f - 2f * t);
             }
             return height + baseHeight;
         }

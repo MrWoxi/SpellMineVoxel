@@ -5,11 +5,13 @@ using UnityEngine;
 public class OreGenerator : Singleton<OreGenerator>
 {
     [SerializeField] private Ore[] ores = Array.Empty<Ore>();
+    [Tooltip("Enable before starting the game to reproduce a particular world.")]
+    [SerializeField] private bool useFixedWorldSeed;
     [SerializeField] private int worldSeed = 182;
-    internal int WorldSeed => worldSeed;
+    internal int? FixedWorldSeed => useFixedWorldSeed ? worldSeed : null;
 
     // Called by TerrainGenerator on the main thread, before handing chunks to workers.
-    internal OreVeins[] CreateSnapshot()
+    internal OreVeins[] CreateSnapshot(int seed)
     {
         var result = new List<OreVeins>();
         foreach (Ore ore in ores)
@@ -20,7 +22,7 @@ public class OreGenerator : Singleton<OreGenerator>
                 ore.BlockType < BlockType.Coal || ore.BlockType > BlockType.Luminite || ore.Chance <= 0)
                 continue;
 
-            result.Add(new OreVeins(ore, worldSeed));
+            result.Add(new OreVeins(ore, seed));
         }
 
         // A vein can only replace stone, so resolve rarer deposits first.

@@ -61,16 +61,25 @@ public class PlayerStats : MonoBehaviour
         }
     }
 
-    internal bool TrySellBlocks(BlockType type, int amount, int unitPrice)
+    internal bool TryGetSaleBalance(BlockType type, int amount, out int balance)
     {
-        int available = GetBlockCount(type);
-        if (amount <= 0 || unitPrice <= 0 || amount > available) return false;
+        balance = sumCoins;
+        int price = Workshop.GetUnitPrice(type);
+        if (!isActiveAndEnabled || currentHp <= 0f || sumCoins < 0 || price <= 0 ||
+            amount <= 0 || amount > GetBlockCount(type)) return false;
 
-        long nextCoins = sumCoins + (long)amount * unitPrice;
+        long nextCoins = sumCoins + (long)amount * price;
         if (nextCoins > int.MaxValue) return false;
+        balance = (int)nextCoins;
+        return true;
+    }
 
-        blockCounts[type] = available - amount;
-        sumCoins = (int)nextCoins;
+    internal bool TrySellBlocks(BlockType type, int amount)
+    {
+        if (!TryGetSaleBalance(type, amount, out int balance)) return false;
+
+        blockCounts[type] = GetBlockCount(type) - amount;
+        sumCoins = balance;
         BlockCountsChanged?.Invoke();
         CountCoinsUpdate?.Invoke(sumCoins);
         return true;
