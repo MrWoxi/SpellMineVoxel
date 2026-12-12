@@ -10,6 +10,7 @@ namespace SpellMineVoxel.Enemies
         public bool TryAttack(EnemyAgent owner, PlayerCombatTarget target)
         {
             if (!TryGetHitPoint(owner, target, out Vector3 point)) return false;
+            AudioManager.Instance?.PlayEnemyRelease(false, owner.transform.position);
             target.TakeDamage(new DamageInfo(owner.Definition.damage, Faction.Enemy, point));
             return true;
         }

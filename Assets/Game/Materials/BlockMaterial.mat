@@ -101,20 +101,44 @@ Material:
         m_Texture: {fileID: 18700000, guid: c4350e28c47ec19408f570d4762dcaea, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Triplanar_213b9f1efece48fab7c6f43293f2a4c9_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: 7d0c0a9b23216dd43872943f4ae46298, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Triplanar_2eff42cc19d0483fbed4f431185bed26_Texture_1_Texture2D:
         m_Texture: {fileID: 2800000, guid: dd89da71a7feb4f40912867497094aa8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Triplanar_47b9a27fe1494ee2a8f5afac31111dc7_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: 9ecf00fababe09a41ba5a2cd35236822, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Triplanar_79681664f3cf4d4a850a01283d113c8a_Texture_1_Texture2D:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Triplanar_8f2b5a7287624177becf4cadcccfc5bc_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: ae0c01c8de286c04fb7d25f85472a12a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Triplanar_98eb3158b94c4236ab230917f36582a7_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: ae0c01c8de286c04fb7d25f85472a12a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Triplanar_a16465d8d34243d492715387b943c1ed_Texture_1_Texture2D:
         m_Texture: {fileID: 2800000, guid: b273daca32b22a24f9bbfd96ebda8a34, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _Triplanar_b34c03ea7a894d27a78b623c67a0d88c_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: 958c73b6e7b4ddd4fa312406203ce010, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _Triplanar_c43098d038ef41b98f6100fca97ac5a3_Texture_1_Texture2D:
-        m_Texture: {fileID: 2800000, guid: 77713a8c73818fa40a90db507d0805a0, type: 3}
+        m_Texture: {fileID: 2800000, guid: 19ba16cc79b9629428cc08d6f4ad5182, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Triplanar_f3b2e03513a34b088539af41547577d4_Texture_1_Texture2D:
+        m_Texture: {fileID: 2800000, guid: 958c73b6e7b4ddd4fa312406203ce010, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
