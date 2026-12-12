@@ -19,8 +19,11 @@ public class PlayerWandInput : MonoBehaviour
     private float previousTimeScale;
     private bool resumeController;
     private bool resumeWandEffect;
+    private bool deathLocked;
+    private bool resumeWandAfterDeath;
     private CursorLockMode previousCursorLock;
     private bool previousCursorVisible;
+    private bool IsAlive => !deathLocked && stats != null && stats.Hp > 0f;
 
     private void Awake()
     {
@@ -47,7 +50,7 @@ public class PlayerWandInput : MonoBehaviour
 
     private void Update()
     {
-        bool nearby = workshop != null && workshop.CanInteract(stats);
+        bool nearby = IsAlive && workshop != null && workshop.CanInteract(stats);
         if (menuOpen && (!nearby || (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)))
             CloseWorkshop();
 
@@ -79,18 +82,20 @@ public class PlayerWandInput : MonoBehaviour
 
     private void OnLeftClick(InputAction.CallbackContext context)
     {
-        if (!menuOpen && wandAnimator != null)
+        if (IsAlive && Time.timeScale > 0f && !menuOpen && wandAnimator != null)
             wandAnimator.OnAnimationLeft();
     }
 
     private void OnRightClick(InputAction.CallbackContext context)
     {
-        if (!menuOpen && wandAnimator != null)
+        if (IsAlive && Time.timeScale > 0f && !menuOpen && wandAnimator != null)
             wandAnimator.OnAnimationRight();
     }
 
     private void OnClickKeyE(InputAction.CallbackContext context)
     {
+        if (!IsAlive) return;
+
         if (menuOpen)
         {
             CloseWorkshop();
@@ -132,6 +137,26 @@ public class PlayerWandInput : MonoBehaviour
         CloseWorkshop();
         // The workshop can also handle Escape in its own Update before the pause menu.
         return workshopClosedFrame == Time.frameCount;
+    }
+
+    internal void SetDeathLocked(bool locked)
+    {
+        if (deathLocked == locked) return;
+        deathLocked = locked;
+        if (locked)
+        {
+            CloseWorkshop();
+            if (menu != null) menu.SetHintVisible(false);
+            resumeWandAfterDeath = wandEffect != null && wandEffect.enabled;
+            if (resumeWandAfterDeath) wandEffect.enabled = false;
+            if (wandAnimator != null && wandAnimator.TryGetComponent(out Animator animator) && animator.isActiveAndEnabled)
+                animator.Rebind();
+        }
+        else if (resumeWandAfterDeath && wandEffect != null)
+        {
+            wandEffect.enabled = true;
+            resumeWandAfterDeath = false;
+        }
     }
 
     internal void CloseWorkshop()

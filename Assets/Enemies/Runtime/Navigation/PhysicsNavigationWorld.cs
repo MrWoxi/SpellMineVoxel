@@ -11,12 +11,17 @@ namespace SpellMineVoxel.Enemies.Navigation
         private readonly int mask;
         public PhysicsNavigationWorld(int mask) => this.mask = mask;
 
+        internal Vector3 ProjectTargetToGround(Vector3 feet, Vector3 bodyCenter)
+        {
+            // Read support below a jumping or levitating player. This does not change hit tests.
+            if (TryFindSupport(feet, Mathf.Max(0, bodyCenter.y - feet.y), 7f, out var support))
+                return support;
+            return feet;
+        }
+
         public bool TryGround(Vector3 near, float up, float down, out Vector3 feet)
         {
-            feet = default;
-            if (!Physics.Raycast(near + Vector3.up * up, Vector3.down, out var hit,
-                up + down, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return false;
-            feet = new Vector3(near.x, hit.point.y + Skin, near.z);
+            if (!TryFindSupport(near, up, down, out feet)) return false;
             // A center ray alone allows agents to stand on a thin edge. Check the footprint too.
             for (int i = 0; i < 4; i++)
             {
@@ -26,6 +31,41 @@ namespace SpellMineVoxel.Enemies.Navigation
                     Vector3.down, 0.35f, mask, QueryTriggerInteraction.Ignore)) return false;
             }
             return Clear(feet);
+        }
+
+        private bool TryFindSupport(Vector3 near, float up, float down, out Vector3 feet)
+        {
+            feet = default;
+            if (!Physics.Raycast(near + Vector3.up * up, Vector3.down, out var hit,
+                up + down, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return false;
+            feet = new Vector3(near.x, hit.point.y + Skin, near.z);
+            return true;
+        }
+
+        internal bool CanAdvance(Vector3 from, Vector3 to) =>
+            TryGround(to, StepHeight, StepHeight + 0.1f, out var feet) &&
+            Mathf.Abs(feet.y - from.y) <= StepHeight + 0.01f;
+
+        internal bool CanWalkToward(Vector3 from, Vector3 destination)
+        {
+            // Check a short stretch of route. The motor rechecks support and collisions as it moves.
+            if (!TryFindSupport(from, StepHeight, StepHeight, out var start)) return false;
+            Vector3 direction = destination - from;
+            direction.y = 0;
+            float distance = Mathf.Min(direction.magnitude, 2.5f);
+            if (distance < 0.08f) return false;
+            Vector3 displacement = direction.normalized * distance;
+            if (Physics.CapsuleCast(start + Vector3.up * Radius, start + Vector3.up * (Height - Radius),
+                Radius, displacement.normalized, distance, mask, QueryTriggerInteraction.Ignore)) return false;
+
+            int samples = Mathf.CeilToInt(distance / 0.55f);
+            for (int i = 1; i <= samples; i++)
+            {
+                var sample = start + displacement * (i / (float)samples);
+                if (!TryFindSupport(sample, StepHeight, StepHeight, out var feet) ||
+                    Mathf.Abs(feet.y - start.y) > 0.2f) return false;
+            }
+            return true;
         }
 
         private bool Clear(Vector3 feet) => !Physics.CheckCapsule(

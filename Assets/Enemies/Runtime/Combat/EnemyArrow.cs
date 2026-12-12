@@ -7,6 +7,7 @@ namespace SpellMineVoxel.Enemies
         private EnemyProjectilePool pool;
         private PlayerCombatTarget target;
         [SerializeField, Min(0.01f)] private float hitRadius = 0.08f;
+        internal float HitRadius => hitRadius;
         private Vector3 velocity, gravity;
         private float remaining, damage;
         private int mask;

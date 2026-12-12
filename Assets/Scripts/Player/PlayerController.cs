@@ -37,11 +37,13 @@ public class PlayerController : MonoBehaviour
 
     private bool invertY;
     private Camera playerCamera;
+    private Vector3 cameraRestPosition;
     private float currentPitch = 0f;    // текущий угол наклона камеры (для надёжного ограничения)
     private const float MinPitch = -90f;
     private const float MaxPitch = 90f;
 
     private InputSystem_Actions inputActions;
+    internal bool CanAcceptInput => playerStats == null || playerStats.Hp > 0f;
 
     private void Awake()
     {
@@ -49,8 +51,12 @@ public class PlayerController : MonoBehaviour
         bodyCollider = GetComponent<Collider>();
         playerStats = GetComponent<PlayerStats>();
         if (cameraTransform == null)
-            cameraTransform = GetComponentInChildren<Camera>(true).transform;
-        playerCamera = cameraTransform.GetComponentInChildren<Camera>(true);
+            cameraTransform = GetComponentInChildren<Camera>(true)?.transform;
+        if (cameraTransform != null)
+        {
+            playerCamera = cameraTransform.GetComponentInChildren<Camera>(true);
+            cameraRestPosition = cameraTransform.localPosition;
+        }
         ApplyLookSettings();
 
         inputActions = new InputSystem_Actions();
@@ -73,6 +79,8 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        if (!CanAcceptInput) return;
+
         // Чтение ввода движения и взгляда
         moveInput = inputActions.Player.Move.ReadValue<Vector2>();
         lookInput = inputActions.Player.Look.ReadValue<Vector2>();
@@ -91,11 +99,14 @@ public class PlayerController : MonoBehaviour
         // Вертикальный поворот камеры (тангаж) выполняем здесь, используя отдельную переменную
         currentPitch -= lookInput.y * mouseSensitivity * (invertY ? -1f : 1f);
         currentPitch = Mathf.Clamp(currentPitch, MinPitch, MaxPitch);
-        cameraTransform.localRotation = Quaternion.Euler(currentPitch, 0f, 0f);
+        if (cameraTransform != null)
+            cameraTransform.localRotation = Quaternion.Euler(currentPitch, 0f, 0f);
     }
 
     private void FixedUpdate()
     {
+        if (!CanAcceptInput) return;
+
         // Горизонтальный поворот тела через Rigidbody (корректно при интерполяции)
         if (Mathf.Abs(lookInput.x) > 0.01f)
         {
@@ -181,12 +192,22 @@ public class PlayerController : MonoBehaviour
         rb.position = position;
         rb.rotation = rotation;
         transform.SetPositionAndRotation(position, rotation);
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
-        rb.useGravity = true;
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
 
         currentPitch = 0f;
-        cameraTransform.localRotation = Quaternion.identity;
+        SetCombatCameraOffset(Vector3.zero, Quaternion.identity);
+    }
+
+    internal void SetCombatCameraOffset(Vector3 offset, Quaternion rotation)
+    {
+        if (cameraTransform == null) return;
+        Quaternion pitch = Quaternion.Euler(currentPitch, 0f, 0f);
+        // A fall lowers the camera relative to the body even when looking straight down.
+        cameraTransform.SetLocalPositionAndRotation(cameraRestPosition + offset, pitch * rotation);
     }
 
     private void ClearJumpInput()

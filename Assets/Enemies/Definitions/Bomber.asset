@@ -25,3 +25,4 @@ MonoBehaviour:
   arrowSpreadDegrees: 3
   bomberFuseSeconds: 0.9
   bomberBlastRadius: 3.5
+  bomberTerrainRadius: 3

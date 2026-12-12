@@ -26,6 +26,7 @@ namespace SpellMineVoxel.Enemies.Navigation
         private Node end;
         private Node partialEnd;
         private float partialDistance;
+        private float startDistance;
         public PathStatus Status { get; private set; } = PathStatus.Searching;
 
         private sealed class Node
@@ -66,7 +67,8 @@ namespace SpellMineVoxel.Enemies.Navigation
             { Status = PathStatus.Unreachable; return; }
             Node first = Acquire(feet); first.Cost = 0;
             // Small differences near the last waypoint should not start another approach.
-            partialDistance = Vector3.Distance(feet, goal) - MinPartialProgress;
+            startDistance = Vector3.Distance(feet, goal);
+            partialDistance = startDistance - MinPartialProgress;
 
             if (Heuristic(feet) == 0)
             {
@@ -235,6 +237,14 @@ namespace SpellMineVoxel.Enemies.Navigation
             if (partialEnd == null || (Status != PathStatus.Unreachable && Status != PathStatus.BudgetExceeded))
                 return false;
 
+            CopyRouteFrom(partialEnd, destination);
+            return true;
+        }
+
+        internal bool TryCopyProgressRoute(List<NavigationWaypoint> destination)
+        {
+            if (Status != PathStatus.Searching || partialEnd == null || startDistance - partialDistance < CellSize)
+                return false;
             CopyRouteFrom(partialEnd, destination);
             return true;
         }

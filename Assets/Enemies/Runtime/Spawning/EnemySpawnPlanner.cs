@@ -9,11 +9,23 @@ namespace SpellMineVoxel.Enemies
         private const int CardinalSteps = 12;
         private const float MaxHeightDifference = 5.1f;
         private const float FirstProbeHeight = 1.4f;
+        private const int VerificationSteps = 28;
+        private const double VerificationSeconds = 0.001;
         private static readonly Vector3[] CardinalDirections =
             { Vector3.right, Vector3.forward, Vector3.left, Vector3.back };
 
         private readonly PhysicsNavigationWorld world;
         private readonly int worldMask;
+        private readonly EnemyPlayerView cameraView = new EnemyPlayerView();
+        private PathSearch verification;
+
+        private struct SearchArea
+        {
+            public Vector3 PlayerFeet, PlayerCenter, OccludedFeet;
+            public float MinimumSquared, MaximumSquared, OccludedDistanceSquared;
+            public int Occupants;
+            public EnemyPlayerView View;
+        }
 
         public EnemySpawnPlanner(PhysicsNavigationWorld world, int worldMask)
         {
@@ -21,31 +33,45 @@ namespace SpellMineVoxel.Enemies
             this.worldMask = worldMask;
         }
 
-        public bool TryFind(PlayerCombatTarget target, float minRadius, float maxRadius, out Vector3 feet)
+        public bool TryFind(PlayerCombatTarget target, float minRadius, float maxRadius, out Vector3 feet) =>
+            TryFind(target, minRadius, maxRadius, null, null, out feet);
+
+        public bool TryFind(PlayerCombatTarget target, float minRadius, float maxRadius, Camera camera, out Vector3 feet)
+        {
+            cameraView.Capture(camera);
+            return TryFind(target, minRadius, maxRadius, cameraView, null, out feet);
+        }
+
+        internal bool TryFind(PlayerCombatTarget target, float minRadius, float maxRadius,
+            EnemyPlayerView view, EnemyDefinition definition, out Vector3 feet)
         {
             feet = default;
             if (target == null || !target.CanBeAttacked || minRadius < 0 || !(maxRadius >= minRadius) ||
                 float.IsInfinity(maxRadius)) return false;
 
-            Vector3 playerFeet = target.Feet;
-            Vector3 playerCenter = target.AimPoint;
-            int occupants = (1 << CombatLayers.Enemy) | (1 << target.gameObject.layer);
-            float minDistanceSquared = minRadius * minRadius;
-            float maxDistanceSquared = maxRadius * maxRadius;
-            float minHorizontal = Mathf.Sqrt(Mathf.Max(0, minDistanceSquared - MaxHeightDifference * MaxHeightDifference));
+            var area = new SearchArea
+            {
+                PlayerFeet = target.Feet,
+                PlayerCenter = target.AimPoint,
+                MinimumSquared = minRadius * minRadius,
+                MaximumSquared = maxRadius * maxRadius,
+                Occupants = (1 << CombatLayers.Enemy) | (1 << target.gameObject.layer),
+                View = view,
+                OccludedDistanceSquared = float.PositiveInfinity
+            };
+            float minHorizontal = Mathf.Sqrt(Mathf.Max(0, area.MinimumSquared - MaxHeightDifference * MaxHeightDifference));
 
             float angleOffset = Random.Range(0, 2 * Mathf.PI);
             for (int i = 0; i < AngledSamples; i++)
             {
                 float angle = angleOffset + i * (2 * Mathf.PI / AngledSamples);
                 float distance = Random.Range(minHorizontal, maxRadius);
-                Vector3 sample = playerFeet + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * distance;
-                if (TryColumn(VoxelCenter(sample), playerFeet, playerCenter, minDistanceSquared,
-                    maxDistanceSquared, occupants, out feet)) return true;
+                Vector3 sample = area.PlayerFeet + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * distance;
+                if (TryColumn(VoxelCenter(sample), ref area, out feet)) return true;
             }
 
             // Cardinal samples follow a one-voxel corridor even when no angled sample lands in it.
-            Vector3 origin = VoxelCenter(playerFeet);
+            Vector3 origin = VoxelCenter(area.PlayerFeet);
             int firstDirection = Random.Range(0, CardinalDirections.Length);
             float firstDistance = Mathf.Ceil(minHorizontal);
             float stride = Mathf.Max(1, Mathf.Ceil((maxRadius + 1 - firstDistance) / CardinalSteps));
@@ -57,47 +83,83 @@ namespace SpellMineVoxel.Enemies
                 {
                     Vector3 direction = CardinalDirections[(firstDirection + i) % CardinalDirections.Length];
                     Vector3 sample = origin + direction * distance;
-                    if (TryColumn(sample, playerFeet, playerCenter, minDistanceSquared,
-                        maxDistanceSquared, occupants, out feet)) return true;
+                    if (TryColumn(sample, ref area, out feet)) return true;
                 }
             }
 
-            return false;
+            if (float.IsPositiveInfinity(area.OccludedDistanceSquared) ||
+                !CanReachPlayer(area.OccludedFeet, area.PlayerFeet, definition)) return false;
+
+            feet = area.OccludedFeet;
+            return true;
         }
 
         private static Vector3 VoxelCenter(Vector3 position) =>
             new Vector3(Mathf.Floor(position.x) + 0.5f, position.y, Mathf.Floor(position.z) + 0.5f);
 
-        private bool TryColumn(Vector3 sample, Vector3 playerFeet, Vector3 playerCenter,
-            float minDistanceSquared, float maxDistanceSquared, int occupants, out Vector3 feet)
+        private bool TryColumn(Vector3 sample, ref SearchArea area, out Vector3 feet)
         {
             feet = default;
-            float horizontalDistanceSquared = (sample - playerFeet).sqrMagnitude;
-            if (horizontalDistanceSquared > maxDistanceSquared ||
-                horizontalDistanceSquared + MaxHeightDifference * MaxHeightDifference < minDistanceSquared) return false;
+            float horizontalDistanceSquared = (sample - area.PlayerFeet).sqrMagnitude;
+            if (horizontalDistanceSquared > area.MaximumSquared ||
+                horizontalDistanceSquared + MaxHeightDifference * MaxHeightDifference < area.MinimumSquared) return false;
 
+            bool useView = area.View != null && area.View.HasCamera;
+            float lastFloor = float.NegativeInfinity;
             for (float height = FirstProbeHeight; height <= MaxHeightDifference + FirstProbeHeight; height += 1)
             {
                 Vector3 probe = sample + Vector3.up * height;
-                // Only cast down from a point the player can see, so the ray starts in open space.
-                if (Physics.Linecast(playerCenter, probe, worldMask, QueryTriggerInteraction.Ignore) ||
+                if ((!useView && Physics.Linecast(area.PlayerCenter, probe, worldMask, QueryTriggerInteraction.Ignore)) ||
                     !world.TryGround(probe, 0, height + MaxHeightDifference, out var candidate)) continue;
 
-                float distanceSquared = (candidate - playerFeet).sqrMagnitude;
-                if (distanceSquared < minDistanceSquared || distanceSquared > maxDistanceSquared ||
-                    Mathf.Abs(candidate.y - playerFeet.y) > MaxHeightDifference) continue;
+                if (Mathf.Approximately(candidate.y, lastFloor)) continue;
+                lastFloor = candidate.y;
+                float distanceSquared = (candidate - area.PlayerFeet).sqrMagnitude;
+                if (distanceSquared < area.MinimumSquared || distanceSquared > area.MaximumSquared ||
+                    Mathf.Abs(candidate.y - area.PlayerFeet.y) > MaxHeightDifference ||
+                    (useView && area.View.Intersects(candidate))) continue;
 
                 Vector3 center = candidate + Vector3.up * (PhysicsNavigationWorld.Height * 0.5f);
-                if (Physics.Linecast(playerCenter, center, worldMask, QueryTriggerInteraction.Ignore) ||
-                    Physics.CheckCapsule(candidate + Vector3.up * PhysicsNavigationWorld.Radius,
+                if (Physics.CheckCapsule(candidate + Vector3.up * PhysicsNavigationWorld.Radius,
                         candidate + Vector3.up * (PhysicsNavigationWorld.Height - PhysicsNavigationWorld.Radius),
-                        PhysicsNavigationWorld.Radius, occupants, QueryTriggerInteraction.Ignore)) continue;
+                        PhysicsNavigationWorld.Radius, area.Occupants, QueryTriggerInteraction.Ignore)) continue;
+
+                if (Physics.Linecast(area.PlayerCenter, center, worldMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (useView && distanceSquared < area.OccludedDistanceSquared)
+                    {
+                        area.OccludedFeet = candidate;
+                        area.OccludedDistanceSquared = distanceSquared;
+                    }
+                    continue;
+                }
 
                 feet = candidate;
                 return true;
             }
 
             return false;
+        }
+
+        private bool CanReachPlayer(Vector3 from, Vector3 targetFeet, EnemyDefinition definition)
+        {
+            // Confirm one obstructed candidate after rejecting the cheaper direct approaches.
+            if (!world.TryGround(targetFeet, 0.2f, MaxHeightDifference, out Vector3 goal)) return false;
+            float jumpHeight = definition != null ? definition.jumpHeight : 0;
+            float jumpDistance = definition != null ? definition.jumpDistance : 0;
+            float speed = definition != null ? definition.moveSpeed : 3;
+            if (verification == null)
+                verification = new PathSearch(world, from, goal, PathSearch.CellSize, jumpHeight, jumpDistance, speed);
+            else
+                verification.Reset(from, goal, PathSearch.CellSize, jumpHeight, jumpDistance, speed);
+
+            double deadline = Time.realtimeSinceStartupAsDouble + VerificationSeconds;
+            for (int step = 0; step < VerificationSteps && verification.Status == PathStatus.Searching; step++)
+            {
+                verification.Step();
+                if (Time.realtimeSinceStartupAsDouble >= deadline) break;
+            }
+            return verification.Status == PathStatus.Complete;
         }
     }
 }

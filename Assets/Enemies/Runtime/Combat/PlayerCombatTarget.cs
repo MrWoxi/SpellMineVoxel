@@ -28,6 +28,9 @@ namespace SpellMineVoxel.Enemies
             return point;
         }
 
+        internal Vector3 ClosestBodyPoint(Vector3 point) =>
+            body != null && body.enabled ? body.ClosestPoint(point) : AimPoint;
+
         private void Awake()
         {
             body = GetComponent<Collider>();
@@ -36,7 +39,15 @@ namespace SpellMineVoxel.Enemies
 
         public void TakeDamage(DamageInfo damage)
         {
-            if (!CanBeAttacked || damage.Source == Faction || damage.Amount <= 0) return;
+            if (damage.Source != Faction) ReceiveHit(damage);
+        }
+
+        internal void TakeSelfDamage(float amount, Vector3 point) =>
+            ReceiveHit(new DamageInfo(amount, Faction.Player, point));
+
+        private void ReceiveHit(DamageInfo damage)
+        {
+            if (!CanBeAttacked || !float.IsFinite(damage.Amount) || damage.Amount <= 0) return;
             HitCount++;
             LastHitTime = Time.time;
             HitReceived?.Invoke(damage);

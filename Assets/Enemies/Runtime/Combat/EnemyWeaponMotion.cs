@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SpellMineVoxel.Enemies
 {
-    // The enemy bodies are capsules. Animate the held weapon in local space.
+    // Animate the weapon in local space so the visible bow and its launch point move together.
     public sealed class EnemyWeaponMotion : MonoBehaviour
     {
         private const float WindupEnd = 0.4f;
@@ -16,11 +16,26 @@ namespace SpellMineVoxel.Enemies
 
         private Vector3 restPosition;
         private Quaternion restRotation, windupRotation, releaseRotation;
+        private EnemyAudioCue audioCue;
         private float startedAt;
         private bool playing;
+        private bool released;
 
         public float ReleaseDelay => duration * ReleasePoint;
         public bool IsPlaying => playing && Time.time < startedAt + duration;
+        public float BodyPose
+        {
+            get
+            {
+                if (!IsPlaying) return 0f;
+                float progress = (Time.time - startedAt) / duration;
+                if (progress < WindupEnd)
+                    return Mathf.SmoothStep(0f, -1f, progress / WindupEnd);
+                if (progress < ReleasePoint)
+                    return Mathf.SmoothStep(-1f, 1f, Mathf.InverseLerp(WindupEnd, ReleasePoint, progress));
+                return Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(ReleasePoint, 1f, progress));
+            }
+        }
 
         private void Awake()
         {
@@ -28,22 +43,28 @@ namespace SpellMineVoxel.Enemies
             restRotation = transform.localRotation;
             windupRotation = Quaternion.Euler(windupEuler);
             releaseRotation = Quaternion.Euler(releaseEuler);
+            audioCue = GetComponentInParent<EnemyAudioCue>();
         }
 
         public void Play()
         {
             startedAt = Time.time;
             playing = true;
+            released = false;
         }
 
         public void ApplyReleasePose()
         {
-            if (playing) transform.SetLocalPositionAndRotation(restPosition + releaseOffset, releaseRotation);
+            if (!playing) return;
+            transform.SetLocalPositionAndRotation(restPosition + releaseOffset, releaseRotation);
+            if (released) return;
+            released = true;
+            audioCue?.PlayAttack();
         }
 
         private void LateUpdate()
         {
-            if (!playing) return;
+            if (!playing || Time.deltaTime <= 0f) return;
 
             float progress = (Time.time - startedAt) / duration;
             if (progress < WindupEnd)
@@ -70,6 +91,12 @@ namespace SpellMineVoxel.Enemies
             if (!playing) return;
             playing = false;
             transform.SetLocalPositionAndRotation(restPosition, restRotation);
+        }
+
+        internal void FreezePose()
+        {
+            playing = false;
+            enabled = false;
         }
 
         private void OnDisable() => Stop();

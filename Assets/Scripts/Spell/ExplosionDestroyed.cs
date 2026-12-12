@@ -1,31 +1,82 @@
+using System;
 using System.Collections.Generic;
 using SpellMineVoxel.Enemies;
 using UnityEngine;
 
 public class ExplosionDestroyed : Explosion
 {
-    private readonly HashSet<EnemyHealth> damaged = new();
+    [SerializeField, Min(0f)] private float maximumSelfDamage = 20f;
+    [SerializeField] private LayerMask selfDamageCover = 1;
 
-    public override void Explode()
+    private readonly HashSet<EnemyHealth> damaged = new();
+    private PlayerStats caster;
+    private PlayerCombatTarget casterTarget;
+    private int castingLife;
+    private bool exploded;
+
+    protected override void Awake()
     {
-        Vector3 point = transform.position;
-        Collider[] overlappedColliders = Physics.OverlapSphere(point, data.Radius);
-        if (MainChunkManager != null)
-        {
-            _ = MainChunkManager.DestroyBlocksInChunks(data.Radius, point, data.Force);
-        }
+        base.Awake();
+        SetCaster(PlayerStats.MainPlayerStats);
+    }
+
+    internal void SetCaster(PlayerStats player)
+    {
+        caster = player;
+        casterTarget = player != null ? player.GetComponent<PlayerCombatTarget>() : null;
+        castingLife = player != null ? player.LifeVersion : 0;
+    }
+
+    public override void Explode() => Explode(transform.position);
+
+    public override void Explode(Vector3 point)
+    {
+        if (exploded) return;
+        exploded = true;
+
+        float radius = data.Radius;
+        if (!float.IsFinite(radius) || radius <= 0f) return;
+        DamageCaster(point, radius);
+        ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
+        if (chunks != null) DestroyTerrain(chunks, radius, point);
 
         damaged.Clear();
         var damage = new DamageInfo(1f, Faction.Player, point);
-        foreach (Collider col in overlappedColliders)
+        foreach (Collider col in Physics.OverlapSphere(point, radius))
         {
-            Rigidbody rb = col.GetComponent<Rigidbody>();
-            if (rb != null && rb.isKinematic != true)
-                rb.AddExplosionForce(data.Force, point, data.Radius, 0);
+            Rigidbody body = col.GetComponent<Rigidbody>();
+            if (body != null && !body.isKinematic && body.GetComponentInParent<PlayerStats>() == null)
+                body.AddExplosionForce(data.Force, point, radius, 0);
 
             EnemyHealth enemy = col.GetComponentInParent<EnemyHealth>();
             if (enemy != null && damaged.Add(enemy))
                 enemy.TakeDamage(damage);
+        }
+    }
+
+    private void DamageCaster(Vector3 point, float radius)
+    {
+        if (casterTarget == null || caster == null || caster.LifeVersion != castingLife || maximumSelfDamage <= 0f)
+            return;
+
+        Vector3 nearest = casterTarget.ClosestBodyPoint(point);
+        float distance = Vector3.Distance(nearest, point);
+        // Cast toward the blast so cover also shields from detonations inside terrain.
+        if (distance >= radius ||
+            Physics.Linecast(nearest, point, selfDamageCover, QueryTriggerInteraction.Ignore)) return;
+
+        casterTarget.TakeSelfDamage(maximumSelfDamage * (1f - distance / radius), point);
+    }
+
+    private async void DestroyTerrain(ChunkManager chunks, float radius, Vector3 point)
+    {
+        try
+        {
+            await chunks.DestroyBlocksInChunks(radius, point, data.Force, caster, castingLife);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception, chunks);
         }
     }
 }

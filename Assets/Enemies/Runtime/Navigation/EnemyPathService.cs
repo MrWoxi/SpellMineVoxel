@@ -5,14 +5,31 @@ namespace SpellMineVoxel.Enemies.Navigation
 {
     public sealed class EnemyPathService : MonoBehaviour
     {
-        [Min(1)] public int expansionsPerFrame = 24;
-        [Min(0.1f)] public float millisecondsPerFrame = 1.5f;
+        [Min(1)] public int expansionsPerFrame = 40;
+        [Min(0.1f)] public float millisecondsPerFrame = 2f;
         private readonly LinkedList<EnemyAgent> queue = new LinkedList<EnemyAgent>();
         private readonly Dictionary<EnemyAgent, LinkedListNode<EnemyAgent>> pending =
             new Dictionary<EnemyAgent, LinkedListNode<EnemyAgent>>();
+        private PlayerCombatTarget sampledTarget;
+        private double targetSampleTime = double.NegativeInfinity;
+        private Vector3 sampledFeet;
+        private Vector3 sampledDestination;
         public PhysicsNavigationWorld World { get; private set; }
         public int PendingRequests => pending.Count;
         public void Initialize(int mask) => World = new PhysicsNavigationWorld(mask);
+
+        public Vector3 GetPursuitDestination(PlayerCombatTarget target)
+        {
+            Vector3 feet = target.Feet;
+            if (sampledTarget != target || targetSampleTime != Time.fixedTimeAsDouble || feet != sampledFeet)
+            {
+                sampledTarget = target;
+                targetSampleTime = Time.fixedTimeAsDouble;
+                sampledFeet = feet;
+                sampledDestination = World.ProjectTargetToGround(feet, target.AimPoint);
+            }
+            return sampledDestination;
+        }
 
         public void Request(EnemyAgent agent)
         {
