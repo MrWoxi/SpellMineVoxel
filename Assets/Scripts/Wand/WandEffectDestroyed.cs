@@ -44,8 +44,7 @@ public class WandEffectDestroyed : WandEffect
             || !fireBallPrefab.TryGetComponent<SphereCollider>(out var prefabCollider)
             || !fireBallPrefab.TryGetComponent<ExplosionDestroyed>(out _)
             || !fireBallPrefab.TryGetComponent<ExplosionParticles>(out var particles)
-            || particles.ParticleFirePrefab == null || particles.ParticleSmokePrefab == null
-            || particles.SoundPrefab == null || !particles.SoundPrefab.TryGetComponent<AudioSource>(out _))
+            || particles.ParticleFirePrefab == null || particles.ParticleSmokePrefab == null)
             return false;
 
         Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));

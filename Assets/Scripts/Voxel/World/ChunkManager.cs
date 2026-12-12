@@ -96,7 +96,7 @@ public class ChunkManager : Singleton<ChunkManager>
                     Vector3Int positionChank = new Vector3Int(x, y, z);
                     if(!ChunksGameObject.TryGetValue(positionChank, out GameObject chunk))
                     {
-                        if (!playerMining) continue;
+                        if (!playerMining && !ChunksData.ContainsKey(positionChank)) continue;
                         chunkSpawner.SpawnChunk(positionChank);
                         chunk = ChunksGameObject[positionChank];
                     }
