@@ -25,10 +25,12 @@ public class PlayerUI : MonoBehaviour
         playerStats.CountCoinsUpdate += UpdateCoins;
         playerStats.HpUpdate += UpdateHpBar;
         playerStats.ManaUpdate += UpdateManaBar;
+        playerStats.FlightStaminaUpdate += inventoryHud.RefreshFlightStamina;
 
         UpdateCoins(playerStats.SumCoins);
         UpdateHpBar(playerStats.Hp, playerStats.MaxHp);
         UpdateManaBar(playerStats.Mana, playerStats.MaxMana);
+        inventoryHud.RefreshFlightStamina(playerStats.FlightStamina, playerStats.MaxFlightStamina);
     }
 
     private void Start()
@@ -40,7 +42,11 @@ public class PlayerUI : MonoBehaviour
     private void OnDisable()
     {
         playerStats.BlockCountsChanged -= UpdateInventory;
-        if (inventoryHud != null) inventoryHud.SetActive(false);
+        if (inventoryHud != null)
+        {
+            playerStats.FlightStaminaUpdate -= inventoryHud.RefreshFlightStamina;
+            inventoryHud.SetActive(false);
+        }
         playerStats.CountCoinsUpdate -= UpdateCoins;
         playerStats.HpUpdate -= UpdateHpBar;
         playerStats.ManaUpdate -= UpdateManaBar;
@@ -73,7 +79,13 @@ public class PlayerUI : MonoBehaviour
 // A separate overlay remains visible even if the scene's existing HUD Canvas is disabled.
 internal sealed class InventoryHud
 {
+    private const float FlightBarWidth = 176f;
+    private const float FlightBarHeight = 12f;
+    private const float FlightBarInset = 2f;
+
     private readonly GameObject root;
+    private readonly GameObject flightBar;
+    private readonly RectTransform flightFill;
     private readonly BlockType[] types;
     private readonly GameObject[] rows;
     private readonly TMPro.TextMeshProUGUI[] counts;
@@ -89,6 +101,22 @@ internal sealed class InventoryHud
         scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = 1f;
+
+        var track = CreateFlightBarImage("FlightStamina", root.transform, new Color32(31, 24, 18, 242));
+        track.anchorMin = track.anchorMax = track.pivot = new Vector2(0.5f, 0f);
+        track.anchoredPosition = new Vector2(0f, 32f);
+        track.sizeDelta = new Vector2(FlightBarWidth, FlightBarHeight);
+        flightBar = track.gameObject;
+
+        var flightBarOutline = flightBar.AddComponent<UnityEngine.UI.Outline>();
+        flightBarOutline.effectColor = new Color32(142, 113, 64, 230);
+        flightBarOutline.effectDistance = new Vector2(1f, 1f);
+
+        flightFill = CreateFlightBarImage("Fill", track, new Color32(242, 198, 102, 255));
+        flightFill.anchorMin = flightFill.anchorMax = flightFill.pivot = new Vector2(0f, 0.5f);
+        flightFill.anchoredPosition = new Vector2(FlightBarInset, 0f);
+        flightFill.sizeDelta = new Vector2(0f, FlightBarHeight - 2f * FlightBarInset);
+        flightBar.SetActive(false);
 
         types = (BlockType[])System.Enum.GetValues(typeof(BlockType));
         rows = new GameObject[types.Length];
@@ -148,6 +176,17 @@ internal sealed class InventoryHud
         if (root != null) UnityEngine.Object.Destroy(root);
     }
 
+    public void RefreshFlightStamina(float stamina, float maximum)
+    {
+        bool show = maximum > 0f && stamina < maximum;
+        if (show)
+        {
+            float width = (FlightBarWidth - 2f * FlightBarInset) * Mathf.Clamp01(stamina / maximum);
+            flightFill.sizeDelta = new Vector2(width, flightFill.sizeDelta.y);
+        }
+        if (flightBar.activeSelf != show) flightBar.SetActive(show);
+    }
+
     public void Refresh(PlayerStats stats)
     {
         int visible = 0;
@@ -160,5 +199,15 @@ internal sealed class InventoryHud
             rows[i].GetComponent<RectTransform>().anchoredPosition = new Vector2(-24, -24 - 46 * visible++);
             counts[i].text = count.ToString();
         }
+    }
+
+    private static RectTransform CreateFlightBarImage(string name, Transform parent, Color32 color)
+    {
+        var imageObject = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+        imageObject.transform.SetParent(parent, false);
+        var image = imageObject.GetComponent<UnityEngine.UI.Image>();
+        image.color = color;
+        image.raycastTarget = false;
+        return image.rectTransform;
     }
 }

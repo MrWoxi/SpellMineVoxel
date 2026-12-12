@@ -7,6 +7,7 @@ public class Ore : ScriptableObject
         public BlockType BlockType;
         public int SellSize = 16;
         public int MinHeight = -100;
+        public bool ExtendsToDepth;
         public int MaxHeight = 0;
         public int MinRadius = 1;
         public int MaxRadius = 10;

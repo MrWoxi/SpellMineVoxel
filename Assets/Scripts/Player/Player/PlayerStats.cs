@@ -9,6 +9,10 @@ public class PlayerStats : MonoBehaviour
     private const float DefaultMaxMana = 100f;
     private const float DefaultManaRegenPerSecond = 15f;
     private const float DefaultManaRegenDelay = 1f;
+    private const float DefaultFlightSpeed = 8f;
+    private const float DefaultMaxFlightStamina = 100f;
+    private const float DefaultFlightStaminaDrainPerSecond = 25f;
+    private const float DefaultFlightStaminaRegenPerSecond = 50f;
     private const float DefaultSpeedAttackInSecond = 2f;
     private const float DefaultRadiusAttack = 3f;
     private const float DefaultSpeedBulletInSecond = 60f;
@@ -19,6 +23,7 @@ public class PlayerStats : MonoBehaviour
 
     public event Action<float, float> HpUpdate;
     public event Action<float, float> ManaUpdate;
+    public event Action<float, float> FlightStaminaUpdate;
     public event Action IsDied;
     public event Action<int> CountCoinsUpdate;
     public event Action BlockCountsChanged;
@@ -29,6 +34,11 @@ public class PlayerStats : MonoBehaviour
     [SerializeField] private float maxMana = DefaultMaxMana;
     [SerializeField, Min(0f)] private float manaRegenPerSecond = DefaultManaRegenPerSecond;
     [SerializeField, Min(0f)] private float manaRegenDelay = DefaultManaRegenDelay;
+    [SerializeField, Min(0f)] private float flightSpeed = DefaultFlightSpeed;
+    [SerializeField, Min(0f)] private float currentFlightStamina = DefaultMaxFlightStamina;
+    [SerializeField, Min(0f)] private float maxFlightStamina = DefaultMaxFlightStamina;
+    [SerializeField, Min(0f)] private float flightStaminaDrainPerSecond = DefaultFlightStaminaDrainPerSecond;
+    [SerializeField, Min(0f)] private float flightStaminaRegenPerSecond = DefaultFlightStaminaRegenPerSecond;
     [SerializeField] private float speedAttackInSecond = DefaultSpeedAttackInSecond;
     [SerializeField] private float radiusAttack = DefaultRadiusAttack;
     [SerializeField] private float speedBulletInSecond = DefaultSpeedBulletInSecond;
@@ -170,6 +180,54 @@ public class PlayerStats : MonoBehaviour
         set { if (IsNonNegative(value)) manaRegenDelay = value; }
     }
 
+    public float FlightSpeed
+    {
+        get => flightSpeed;
+        set { if (IsPositive(value)) flightSpeed = value; }
+    }
+
+    public float FlightStamina => currentFlightStamina;
+
+    public float MaxFlightStamina
+    {
+        get => maxFlightStamina;
+        set
+        {
+            if (!IsPositive(value) || value == maxFlightStamina) return;
+
+            maxFlightStamina = value;
+            currentFlightStamina = Mathf.Min(currentFlightStamina, maxFlightStamina);
+            FlightStaminaUpdate?.Invoke(currentFlightStamina, maxFlightStamina);
+        }
+    }
+
+    public float FlightStaminaDrainPerSecond
+    {
+        get => flightStaminaDrainPerSecond;
+        set { if (IsPositive(value)) flightStaminaDrainPerSecond = value; }
+    }
+
+    public float FlightStaminaRegenPerSecond
+    {
+        get => flightStaminaRegenPerSecond;
+        set { if (IsNonNegative(value)) flightStaminaRegenPerSecond = value; }
+    }
+
+    internal float ConsumeFlightStamina(float seconds)
+    {
+        if (!IsPositive(seconds) || currentFlightStamina <= 0f) return 0f;
+
+        float spent = Mathf.Min(currentFlightStamina, flightStaminaDrainPerSecond * seconds);
+        SetFlightStamina(currentFlightStamina - spent);
+        return spent / flightStaminaDrainPerSecond;
+    }
+
+    internal void RecoverFlightStamina(float seconds)
+    {
+        if (!IsPositive(seconds)) return;
+        SetFlightStamina(Mathf.Min(maxFlightStamina, currentFlightStamina + flightStaminaRegenPerSecond * seconds));
+    }
+
     public float SpeedAttackInSecond
     {
         get => speedAttackInSecond;
@@ -215,8 +273,12 @@ public class PlayerStats : MonoBehaviour
     {
         InitializeResource(ref currentHp, ref maxHp, DefaultMaxHp);
         InitializeResource(ref currentMana, ref maxMana, DefaultMaxMana);
+        InitializeResource(ref currentFlightStamina, ref maxFlightStamina, DefaultMaxFlightStamina);
         if (!IsNonNegative(manaRegenPerSecond)) manaRegenPerSecond = DefaultManaRegenPerSecond;
         if (!IsNonNegative(manaRegenDelay)) manaRegenDelay = DefaultManaRegenDelay;
+        if (!IsPositive(flightSpeed)) flightSpeed = DefaultFlightSpeed;
+        if (!IsPositive(flightStaminaDrainPerSecond)) flightStaminaDrainPerSecond = DefaultFlightStaminaDrainPerSecond;
+        if (!IsNonNegative(flightStaminaRegenPerSecond)) flightStaminaRegenPerSecond = DefaultFlightStaminaRegenPerSecond;
         if (!IsPositive(speedAttackInSecond)) speedAttackInSecond = DefaultSpeedAttackInSecond;
         if (!IsPositive(radiusAttack)) radiusAttack = DefaultRadiusAttack;
         if (!IsPositive(speedBulletInSecond)) speedBulletInSecond = DefaultSpeedBulletInSecond;
@@ -284,6 +346,13 @@ public class PlayerStats : MonoBehaviour
 
         currentMana = value;
         ManaUpdate?.Invoke(currentMana, maxMana);
+    }
+
+    private void SetFlightStamina(float value)
+    {
+        if (value == currentFlightStamina) return;
+        currentFlightStamina = value;
+        FlightStaminaUpdate?.Invoke(currentFlightStamina, maxFlightStamina);
     }
 
     private static void InitializeResource(ref float current, ref float maximum, float defaultMaximum)

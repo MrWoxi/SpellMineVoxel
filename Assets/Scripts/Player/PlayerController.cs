@@ -15,23 +15,25 @@ public class PlayerController : MonoBehaviour
 
     [Header("Проверка земли")]
     [SerializeField] private LayerMask groundMask = ~0;
-    [SerializeField] private float groundCheckRadius = 0.3f;
-    [SerializeField] private float groundCheckDistance = 0.4f;
 
-    [Header("Режим полёта")]
-    [SerializeField] private float flySpeed = 8f;
-    [SerializeField] private float doubleTapThreshold = 0.25f;
+    private const float GroundProbeLift = 0.1f;
+    private const float GroundProbeInset = 0.02f;
+    private const float GroundProbeTolerance = 0.025f;
+    private const float MinGroundNormalY = 0.65f;
+    private const float GroundedVerticalSpeedTolerance = 0.1f;
+    private const float FlightHoldAfterJump = 0.12f;
 
     private Rigidbody rb;
+    private Collider bodyCollider;
     private PlayerStats playerStats;
+    private readonly RaycastHit[] groundHits = new RaycastHit[8];
     private Vector2 moveInput;
     private Vector2 lookInput;          // ввод поворота, сохраняется между Update и FixedUpdate
     private bool jumpPressed;
-    private bool sprintPressed;
-
-    private bool isFlying = false;
-
-    private float lastJumpTime = -10f;
+    private bool jumpHeld;
+    private bool jumpReleased;
+    private bool blockJumpUntilRelease;
+    private float flightHoldRemaining;
 
     private bool invertY;
     private Camera playerCamera;
@@ -44,6 +46,7 @@ public class PlayerController : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        bodyCollider = GetComponent<Collider>();
         playerStats = GetComponent<PlayerStats>();
         if (cameraTransform == null)
             cameraTransform = GetComponentInChildren<Camera>(true).transform;
@@ -62,30 +65,27 @@ public class PlayerController : MonoBehaviour
     }
 
     private void OnEnable() => inputActions.Enable();
-    private void OnDisable() => inputActions.Disable();
+    private void OnDisable()
+    {
+        inputActions.Disable();
+        ClearJumpInput();
+    }
 
     private void Update()
     {
         // Чтение ввода движения и взгляда
         moveInput = inputActions.Player.Move.ReadValue<Vector2>();
         lookInput = inputActions.Player.Look.ReadValue<Vector2>();
-        sprintPressed = inputActions.Player.Sprint.IsPressed();
-
-        // Обработка прыжка / двойного клика
-        if (inputActions.Player.Jump.WasPressedThisFrame())
+        InputAction jump = inputActions.Player.Jump;
+        if (blockJumpUntilRelease)
         {
-            float timeSinceLastJump = Time.time - lastJumpTime;
-            lastJumpTime = Time.time;
-
-            if (timeSinceLastJump <= doubleTapThreshold)
-            {
-                ToggleFlightMode();
-            }
-            else
-            {
-                if (!isFlying)
-                    jumpPressed = true;
-            }
+            blockJumpUntilRelease = jump.IsPressed();
+        }
+        else
+        {
+            jumpPressed |= jump.WasPressedThisFrame();
+            jumpReleased |= jump.WasReleasedThisFrame();
+            jumpHeld = jump.IsPressed();
         }
 
         // Вертикальный поворот камеры (тангаж) выполняем здесь, используя отдельную переменную
@@ -103,78 +103,78 @@ public class PlayerController : MonoBehaviour
             rb.MoveRotation(rb.rotation * deltaRotation);
         }
 
-        if (isFlying)
+        Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
+        float speedMultiplier = playerStats != null ? playerStats.MoveSpeedMultiplier : 1f;
+        Vector3 targetVelocity = moveDir * (walkSpeed * speedMultiplier);
+        targetVelocity.y = rb.linearVelocity.y;
+
+        bool grounded = Mathf.Abs(targetVelocity.y) <= GroundedVerticalSpeedTolerance && HasGroundSupport();
+        bool normalJump = grounded && jumpPressed;
+        float step = Time.fixedDeltaTime;
+        if (jumpReleased || !jumpHeld)
+            flightHoldRemaining = 0f;
+        float holdTime = Mathf.Min(step, flightHoldRemaining);
+        flightHoldRemaining -= holdTime;
+        jumpPressed = false;
+        jumpReleased = false;
+
+        if (normalJump)
         {
-            Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
-            Vector3 targetVelocity = moveDir * walkSpeed;
-
-            float vertical = 0f;
-            if (inputActions.Player.Jump.IsPressed()) vertical = 1f;
-            if (sprintPressed) vertical = -1f;
-
-            targetVelocity.y = vertical * flySpeed;
-
-            rb.linearVelocity = targetVelocity;
-            rb.useGravity = false;
+            flightHoldRemaining = jumpHeld ? FlightHoldAfterJump : 0f;
         }
-        else
+        else if (grounded)
         {
-            Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
-            float speedMultiplier = playerStats != null ? playerStats.MoveSpeedMultiplier : 1f;
-            Vector3 targetVelocity = moveDir * (walkSpeed * speedMultiplier);
-            targetVelocity.y = rb.linearVelocity.y;
-
-            rb.linearVelocity = targetVelocity;
-            rb.useGravity = true;
-
-            if (jumpPressed && IsGrounded())
+            playerStats?.RecoverFlightStamina(step);
+        }
+        else if (jumpHeld && playerStats != null)
+        {
+            float thrustTime = playerStats.ConsumeFlightStamina(step - holdTime);
+            if (thrustTime > 0f)
             {
-                rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+                // Компенсируем гравитацию только на долю шага, оплаченную выносливостью.
+                float flightVelocity = playerStats.FlightSpeed - Physics.gravity.y * step;
+                targetVelocity.y = Mathf.Lerp(targetVelocity.y, flightVelocity, thrustTime / step);
             }
-            // Нажатие действительно только до ближайшего физического шага.
-            jumpPressed = false;
         }
+
+        rb.linearVelocity = targetVelocity;
+        if (normalJump)
+            rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
     }
 
-    private bool IsGrounded()
+    private bool HasGroundSupport()
     {
-        Collider[] groundHits = Physics.OverlapSphere(
-            transform.position + Vector3.down * groundCheckDistance,
-            groundCheckRadius,
-            groundMask,
-            QueryTriggerInteraction.Ignore
-        );
-        foreach (Collider hit in groundHits)
+        Bounds bounds = bodyCollider.bounds;
+        float footRadius = Mathf.Min(bounds.extents.x, bounds.extents.z);
+        float radius = Mathf.Max(0.001f, footRadius - GroundProbeInset);
+        Vector3 origin = bounds.center;
+        origin.y = bounds.min.y + footRadius + GroundProbeLift;
+        float distance = GroundProbeLift + footRadius - radius + GroundProbeTolerance;
+        int hitCount = Physics.SphereCastNonAlloc(origin, radius, Vector3.down, groundHits,
+            distance, groundMask, QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < hitCount; i++)
         {
-            if (hit.attachedRigidbody != rb && !hit.transform.IsChildOf(transform))
+            RaycastHit hit = groundHits[i];
+            Collider surface = hit.collider;
+            if (hit.distance <= 0f || hit.normal.y < MinGroundNormalY || surface.attachedRigidbody == rb
+                || surface.transform.IsChildOf(transform))
+                continue;
+
+            // На ребре нормаль контакта сферы может отличаться от нормали поверхности.
+            Ray surfaceRay = new Ray(hit.point + Vector3.up * GroundProbeLift, Vector3.down);
+            if (surface.Raycast(surfaceRay, out RaycastHit floor, GroundProbeLift + GroundProbeTolerance)
+                && floor.normal.y >= MinGroundNormalY)
                 return true;
         }
-        return false;
-    }
 
-    private void ToggleFlightMode()
-    {
-        isFlying = !isFlying;
-        if (isFlying)
-        {
-            Vector3 vel = rb.linearVelocity;
-            vel.y = 0f;
-            rb.linearVelocity = vel;
-            rb.useGravity = false;
-        }
-        else
-        {
-            rb.useGravity = true;
-        }
-        jumpPressed = false;
+        return false;
     }
 
     internal void ResetForRespawn(Vector3 position, Quaternion rotation)
     {
-        isFlying = false;
-        jumpPressed = false;
-        sprintPressed = false;
-        lastJumpTime = float.NegativeInfinity;
+        blockJumpUntilRelease = inputActions.Player.Jump.IsPressed();
+        ClearJumpInput();
         moveInput = Vector2.zero;
         lookInput = Vector2.zero;
 
@@ -189,17 +189,19 @@ public class PlayerController : MonoBehaviour
         cameraTransform.localRotation = Quaternion.identity;
     }
 
+    private void ClearJumpInput()
+    {
+        jumpPressed = false;
+        jumpHeld = false;
+        jumpReleased = false;
+        flightHoldRemaining = 0f;
+    }
+
     public void ApplyLookSettings()
     {
         mouseSensitivity = Mathf.Clamp(SettingsStorage.MouseSensitivity, .05f, 1f);
         invertY = SettingsStorage.InvertY;
         if (playerCamera != null)
             playerCamera.fieldOfView = SettingsStorage.FieldOfView;
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.green;
-        Gizmos.DrawWireSphere(transform.position + Vector3.down * groundCheckDistance, groundCheckRadius);
     }
 }

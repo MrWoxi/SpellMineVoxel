@@ -15,6 +15,7 @@ MonoBehaviour:
   BlockType: 9
   SellSize: 16
   MinHeight: -100
+  ExtendsToDepth: 1
   MaxHeight: 0
   MinRadius: 2
   MaxRadius: 6
