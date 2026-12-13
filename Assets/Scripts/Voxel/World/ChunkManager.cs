@@ -17,6 +17,36 @@ public class ChunkManager : Singleton<ChunkManager>
 
     [SerializeField] private ChunkSpawner chunkSpawner;
 
+    [SerializeField, Range(0, 9)] private int[] floorHardness = { 0, 0, 2, 4, 6, 8 };
+
+    public int HardnessAt(float worldY)
+    {
+        TerrainGenerator terrain = TerrainGenerator.Main;
+        int floor = terrain != null ? terrain.DepthFloor(worldY) : 0;
+        return floor < floorHardness.Length ? floorHardness[floor] : Math.Max(0, 2 * (floor - 1));
+    }
+
+    public static float BreakChance(int power, int hardness)
+    {
+        if (hardness >= 10) return 0f;
+        return (hardness - power) switch
+        {
+            <= 0 => 1f,
+            1 => .5f,
+            2 => .25f,
+            3 => .125f,
+            _ => 0f
+        };
+    }
+
+    public static float BreakChanceAtDistance(float maxChance, float distance, float radius)
+    {
+        if (radius < 0f || distance > radius || maxChance <= 0f) return 0f;
+        if (maxChance >= 1f) return 1f;
+        if (radius == 0f) return 0f;
+        return maxChance * (1f - Mathf.Clamp01(distance / radius));
+    }
+
     public Action<int> DestroedBlocks;
     public event Action<IReadOnlyDictionary<BlockType, int>> BlocksMined;
 
@@ -82,6 +112,9 @@ public class ChunkManager : Singleton<ChunkManager>
     private async Task RemoveBlocks(float worldRadius, Vector3 worldHitPoint, float force, bool playerMining,
         PlayerStats miner = null, int miningLife = 0)
     {
+        if (worldRadius < 0 || !float.IsFinite(worldRadius)) return;
+        if (playerMining && !CanPublishMining(miner, miningLife)) return;
+
         Vector3Int centerChunk = Vector3Int.FloorToInt(worldHitPoint);
         int chunkRadius = Mathf.CeilToInt(worldRadius);
 
@@ -104,10 +137,18 @@ public class ChunkManager : Singleton<ChunkManager>
             }
         }
 
+        // Snapshot each voxel row on the main thread. Enemy blasts use the same progression gate.
+        PlayerStats player = playerMining ? miner : PlayerStats.MainPlayerStats;
+        int power = player != null ? player.DestructionLevel : 0;
+        int firstY = centerChunk.y - chunkRadius;
+        var chances = new float[2 * chunkRadius + 1];
+        for (int i = 0; i < chances.Length; i++)
+            chances[i] = BreakChance(power, HardnessAt(firstY + i));
+
         var deleteTasks = new List<Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>>();
         foreach (GameObject chunk in Chunks)
         {
-            deleteTasks.Add(chunk.GetComponent<ChunkRendererAsync>().DeleteBlocksAsync(worldHitPoint , worldRadius));
+            deleteTasks.Add(chunk.GetComponent<ChunkRendererAsync>().DeleteBlocksAsync(worldHitPoint, worldRadius, firstY, chances));
         }
 
 
@@ -137,7 +178,7 @@ public class ChunkManager : Singleton<ChunkManager>
                 if (CanPublishMining(miner, miningLife)) BlocksMined?.Invoke(rewards);
             }
 
-            if (particleManager != null)
+            if (total > 0 && particleManager != null)
             {
                 var allPositions = new Vector3[total];
                 var allMaterialData = new Vector4[total];
@@ -154,7 +195,7 @@ public class ChunkManager : Singleton<ChunkManager>
             foreach (var result in results)
             {
                 if (!CanPublishMining(miner, miningLife)) break;
-                DestroedBlocks?.Invoke(result.deleted);
+                if (result.deleted > 0) DestroedBlocks?.Invoke(result.deleted);
             }
         }
         finally

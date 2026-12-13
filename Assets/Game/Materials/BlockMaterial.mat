@@ -77,6 +77,10 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SampleTexture2DArray_fcfd6283d0d646dcbf8203fe5db084ca_TextureArray_1_Texture2DArray:
+        m_Texture: {fileID: 1916871418074969829, guid: 87aef12387ad493a988aed84667924af, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SpecGlossMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}

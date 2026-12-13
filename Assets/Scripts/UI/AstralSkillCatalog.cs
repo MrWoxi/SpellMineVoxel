@@ -3,6 +3,9 @@ using System.Globalization;
 
 internal static class AstralSkillCatalog
 {
+    internal const string MiningLevelId = "core";
+    internal const int MaxMiningLevel = 9;
+
     private const string Blast = "Взрыв";
     private const string Shots = "Снаряды";
     private const string Mining = "Добыча";
@@ -13,8 +16,9 @@ internal static class AstralSkillCatalog
     // The parent indices define both map links and purchase prerequisites.
     internal static readonly Skill[] Skills =
     {
-        new Skill("core", "Ядро", "", "Все четыре ветви начинаются здесь. Выбери значок на карте, чтобы открыть описание навыка.",
-            "Ядро", -1, 480, 390, 1, "Начало древа", "", _ => "Изучен"),
+        new Skill(MiningLevelId, "Уровень добычи", "",
+            "Повышай уровень добычи за материалы, чтобы эффективнее разрушать плотные породы.",
+            Mining, -1, 480, 390, MaxMiningLevel, "Характеристика", "+1 уровень добычи", level => "Уровень " + level),
         Stat("radius", "Радиус взрыва", "01_Blast_Radius", "Фаербол вскрывает больший участок породы за один взрыв.",
             Blast, 0, 480, 269, 5, 2m, 1m, "бл."),
         Bonus("echo", "Эхо взрыва", "02_Echo", "Через 0,3 секунды происходит следующий взрыв на 3 блока глубже предыдущего.",

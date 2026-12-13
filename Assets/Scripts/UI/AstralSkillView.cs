@@ -11,6 +11,7 @@ internal sealed class AstralSkillView : MonoBehaviour
     private const float Width = 1440, Height = 900;
     private const string Art = "MiningAstral/";
     private const int MaterialSlots = 4;
+    private const float PriceRowHeight = 19f;
     private static readonly Color Night = new Color32(46, 34, 47, 255);
     private static readonly Color Sheet = new Color32(62, 53, 70, 255);
     private static readonly Color Ink = new Color32(39, 31, 42, 255);
@@ -49,14 +50,15 @@ internal sealed class AstralSkillView : MonoBehaviour
     private RawImage seal;
     private TMP_Text points, studied, branch, status, title, type, description, rank, raiseText, requirement;
     private TMP_Text coinCost, coinStock, inventoryButtonText, inventoryCoins;
-    private TMP_Text[] inventoryAmounts;
+    private readonly Dictionary<BlockType, TMP_Text> inventoryAmounts = new();
     private UnityEngine.UI.Button raise, back, inventoryButton;
-    private RectTransform rankGroup, rows, recipe;
+    private RectTransform rankGroup, rows, recipe, coinRow;
     private bool inventoryOpen;
     private readonly RawImage[] detailDots = new RawImage[20];
     private readonly TMP_Text[] rowNames = new TMP_Text[9], rowValues = new TMP_Text[9];
     private readonly TMP_Text[] oreNames = new TMP_Text[MaterialSlots];
     private readonly TMP_Text[] oreCosts = new TMP_Text[MaterialSlots], oreStock = new TMP_Text[MaterialSlots];
+    private readonly RectTransform[] oreRows = new RectTransform[MaterialSlots];
 
     internal static AstralSkillView Create(RectTransform parent, AstralOreProgress progress, Action back)
     {
@@ -121,7 +123,6 @@ internal sealed class AstralSkillView : MonoBehaviour
         dotOn = MakeDot(true);
         dotOff = MakeDot(false);
         font = Resources.Load<MiningTreeTheme>("MiningTreeTheme")?.Font ?? TMP_Settings.defaultFontAsset;
-        selected = Mathf.Max(0, Array.FindIndex(skills, skill => skill.Id == "luck"));
 
         fade = gameObject.AddComponent<CanvasGroup>();
         Paint(root, Night);
@@ -162,7 +163,7 @@ internal sealed class AstralSkillView : MonoBehaviour
         BuildInspector();
         BuildInventory();
         back = ActionButton(stage, "Back", "Назад", 56, 851, 110, 34, goBack);
-        inventoryButton = ActionButton(stage, "ToggleInventory", "Запасы руды", 1041, 851, 343, 34,
+        inventoryButton = ActionButton(stage, "ToggleInventory", "Запасы материалов", 1041, 851, 343, 34,
             () => ShowInventory(!inventoryOpen));
         inventoryButtonText = inventoryButton.GetComponentInChildren<TMP_Text>();
         Render();
@@ -187,24 +188,23 @@ internal sealed class AstralSkillView : MonoBehaviour
         view.Face = Artwork(tile, "Stamp", stamp, 1.5f, 1.5f, side - 3, side - 3, Swatch(skill.Branch));
         float iconSide = index == 0 ? 48 : Mathf.Round(radius * 1.52f);
         view.Icon = Artwork(tile, "Icon", icons[index], radius - iconSide / 2, radius - iconSide / 2 - 1.4f, iconSide, iconSide, Color.white);
-        if (index != 0)
+        float spacing = Mathf.Min(8.5f, 74f / Mathf.Max(1, skill.Max - 1));
+        float dot = skill.Max > 15 ? 3.4f : skill.Max > 10 ? 4.2f : 5.6f;
+        view.Dots = new RawImage[skill.Max];
+        for (int i = 0; i < skill.Max; i++)
         {
-            float spacing = Mathf.Min(8.5f, 74f / (skill.Max - 1));
-            float dot = skill.Max > 15 ? 3.4f : skill.Max > 10 ? 4.2f : 5.6f;
-            view.Dots = new RawImage[skill.Max];
-            for (int i = 0; i < skill.Max; i++)
-            {
-                float x = radius + (i - (skill.Max - 1) * .5f) * spacing;
-                view.Dots[i] = Artwork(tile, "LevelPip", dotOff,
-                    x - dot * .5f, side + 6 - dot * .5f, dot, dot, Body);
-            }
-            view.RankTag = Paint(At(tile, "RankTag", side + 3, radius - 4, 21, 17), Gold);
-            view.Rank = Text(tile, "RankValue", "0", side + 3, radius - 4, 21, 16, 15, Ink, TextAlignmentOptions.Center);
-            bool split = Array.IndexOf(CaptionOnTwoLines, skill.Id) >= 0;
-            string caption = split ? skill.Name.Replace(' ', '\n') : skill.Name;
-            view.Caption = Text(tile, "Caption", caption, radius - 88, side + 14, 176, split ? 41 : 23, 17, Body,
-                split ? TextAlignmentOptions.Top : TextAlignmentOptions.Center);
+            float x = radius + (i - (skill.Max - 1) * .5f) * spacing;
+            view.Dots[i] = Artwork(tile, "LevelPip", dotOff,
+                x - dot * .5f, side + 6 - dot * .5f, dot, dot, Body);
         }
+        float rankX = side + 3;
+        float rankY = index == 0 ? 9 : radius - 4;
+        view.RankTag = Paint(At(tile, "RankTag", rankX, rankY, 21, 17), Gold);
+        view.Rank = Text(tile, "RankValue", "0", rankX, rankY, 21, 16, 15, Ink, TextAlignmentOptions.Center);
+        bool split = Array.IndexOf(CaptionOnTwoLines, skill.Id) >= 0;
+        string caption = split ? skill.Name.Replace(' ', '\n') : skill.Name;
+        view.Caption = Text(tile, "Caption", caption, radius - 88, side + 14, 176, split ? 41 : 23, 17, Body,
+            split ? TextAlignmentOptions.Top : TextAlignmentOptions.Center);
         view.Button = tile.gameObject.AddComponent<UnityEngine.UI.Button>();
         view.Button.targetGraphic = hit;
         view.Button.transition = Selectable.Transition.None;
@@ -221,7 +221,9 @@ internal sealed class AstralSkillView : MonoBehaviour
         AstralSkillCatalog.Skill to = skills[index], from = skills[to.Parent];
         var delta = new Vector2(to.X - from.X, to.Y - from.Y);
         Vector2 direction = delta.normalized;
-        float a = Radius(to.Parent) * (direction.y > .55f && to.Parent != 0 ? 1.36f : .85f);
+        float a = Radius(to.Parent) * (direction.y > .55f ? 1.36f : .85f);
+        if (to.Parent == 0 && direction.y > .55f)
+            a = Radius(0) + 35f;
         float b = Radius(index) * (direction.y < -.55f ? 1.36f : .85f);
         Vector2 start = new Vector2(from.X, from.Y) + direction * a;
         Vector2 end = new Vector2(to.X, to.Y) - direction * b;
@@ -256,7 +258,7 @@ internal sealed class AstralSkillView : MonoBehaviour
         seal = Artwork(inspector, "SelectedIcon", null, 24, 76, 48, 48, Color.white);
         title = Text(inspector, "SkillName", "", 84, 74, 235, 32, 27, Paper);
         title.enableAutoSizing = true;
-        title.fontSizeMin = 20;
+        title.fontSizeMin = 17;
         title.fontSizeMax = 27;
         type = Text(inspector, "SkillType", "", 84, 107, 235, 22, 15, Muted);
         description = Text(inspector, "Description", "", 24, 145, 295, 95, 18, Body, TextAlignmentOptions.TopLeft);
@@ -281,15 +283,19 @@ internal sealed class AstralSkillView : MonoBehaviour
         Text(recipe, "Needed", "Нужно", 132, 0, 65, 19, 13, Muted, TextAlignmentOptions.Right);
         Text(recipe, "Owned", "В запасе", 214, 0, 81, 19, 13, Muted, TextAlignmentOptions.Right);
         Paint(At(recipe, "Divider", 0, 19, 295, 1), Edge);
-        Text(recipe, "Coins", "Монеты", 0, 20, 128, 19, 16, Gold);
-        coinCost = Text(recipe, "CoinPrice", "", 132, 20, 65, 19, 16, Gold, TextAlignmentOptions.Right);
-        coinStock = Text(recipe, "CoinStock", "", 214, 20, 81, 19, 16, Body, TextAlignmentOptions.Right);
+        coinRow = At(recipe, "Coins", 0, 20, 295, PriceRowHeight);
+        Text(coinRow, "CoinName", "Монеты", 0, 0, 128, PriceRowHeight, 16, Gold);
+        coinCost = Text(coinRow, "CoinPrice", "", 132, 0, 65, PriceRowHeight, 16, Gold, TextAlignmentOptions.Right);
+        coinStock = Text(coinRow, "CoinStock", "", 214, 0, 81, PriceRowHeight, 16, Body, TextAlignmentOptions.Right);
         for (int i = 0; i < MaterialSlots; i++)
         {
-            float y = 40 + i * 19;
-            oreNames[i] = Text(recipe, "OreName", "", 0, y, 128, 19, 16, Body);
-            oreCosts[i] = Text(recipe, "OrePrice", "", 132, y, 65, 19, 16, Gold, TextAlignmentOptions.Right);
-            oreStock[i] = Text(recipe, "OreStock", "", 214, y, 81, 19, 16, Body, TextAlignmentOptions.Right);
+            RectTransform price = oreRows[i] = At(recipe, "Material", 0, 0, 295, PriceRowHeight);
+            oreNames[i] = Text(price, "OreName", "", 0, 0, 128, PriceRowHeight, 16, Body);
+            oreCosts[i] = Text(price, "OrePrice", "", 132, 0, 65, PriceRowHeight, 16, Gold, TextAlignmentOptions.Right);
+            oreStock[i] = Text(price, "OreStock", "", 214, 0, 81, PriceRowHeight, 16, Body, TextAlignmentOptions.Right);
+            oreStock[i].enableAutoSizing = true;
+            oreStock[i].fontSizeMin = 12;
+            oreStock[i].fontSizeMax = 16;
         }
         requirement = Text(rankGroup, "Requirement", "", 0, 106, 295, 29, 15, Muted);
         requirement.enableAutoSizing = true;
@@ -301,22 +307,25 @@ internal sealed class AstralSkillView : MonoBehaviour
 
     private void BuildInventory()
     {
-        inventory = At(stage, "OreInventory", 1041, 104, 343, 448);
+        inventory = At(stage, "OreInventory", 1041, 104, 343, 475);
         Panel(inventory);
         Paint(At(inventory, "GoldTop", 0, 0, 343, 3), Rust);
-        Text(inventory, "InventoryTitle", "Запасы руды", 24, 18, 295, 37, 28, Paper);
+        Text(inventory, "InventoryTitle", "Запасы материалов", 24, 18, 295, 37, 28, Paper);
         inventoryCoins = Text(inventory, "InventoryCoins", "", 24, 57, 295, 25, 16, Gold);
         Paint(At(inventory, "Divider", 24, 91, 295, 1), Edge);
-        inventoryAmounts = new TMP_Text[Workshop.OreTypes.Count];
-        for (int i = 0; i < Workshop.OreTypes.Count; i++)
-        {
-            var ore = Workshop.OreTypes[i];
-            float y = 100 + 27 * i;
-            Paint(At(inventory, $"{ore}Swatch", 22, y + 4, 18, 18), Color.white).sprite = BlockIcons.Get(ore);
-            Text(inventory, $"{ore}Name", AstralOreProgress.OreName(ore), 46, y, 177, 26, 17, Body);
-            inventoryAmounts[i] = Text(inventory, $"{ore}Count", "", 232, y, 87, 26, 17, Paper, TextAlignmentOptions.Right);
-        }
+        AddInventoryRow(BlockType.Stone);
+        foreach (var ore in Workshop.OreTypes)
+            AddInventoryRow(ore);
         inventory.gameObject.SetActive(false);
+    }
+
+    private void AddInventoryRow(BlockType material)
+    {
+        float y = 100 + 27 * inventoryAmounts.Count;
+        Paint(At(inventory, $"{material}Swatch", 22, y + 4, 18, 18), Color.white).sprite = BlockIcons.Get(material);
+        Text(inventory, $"{material}Name", AstralOreProgress.OreName(material), 46, y, 177, 26, 17, Body);
+        inventoryAmounts.Add(material,
+            Text(inventory, $"{material}Count", "", 232, y, 87, 26, 17, Paper, TextAlignmentOptions.Right));
     }
 
     private void ShowInventory(bool show)
@@ -324,7 +333,7 @@ internal sealed class AstralSkillView : MonoBehaviour
         inventoryOpen = show;
         inventory.gameObject.SetActive(show);
         inspector.gameObject.SetActive(!show);
-        inventoryButtonText.text = show ? "К навыку" : "Запасы руды";
+        inventoryButtonText.text = show ? "К навыку" : "Запасы материалов";
         Render();
     }
 
@@ -343,17 +352,14 @@ internal sealed class AstralSkillView : MonoBehaviour
 
     private void Render()
     {
-        var active = skills[selected];
-        int current = progress.Rank(selected);
-        var offer = progress.GetOffer(selected);
         int total = 0, learned = 0;
-        for (int i = 1; i < skills.Length; i++)
+        for (int i = 0; i < skills.Length; i++)
         {
             int learnedRank = progress.Rank(i);
             total += learnedRank;
             if (learnedRank > 0) learned++;
             var n = nodes[i];
-            n.Locked = progress.Rank(skills[i].Parent) == 0;
+            n.Locked = progress.IsLocked(i);
             n.Rank.text = n.Locked ? "-" : learnedRank.ToString();
             n.Rank.color = n.Locked ? Body : Ink;
             n.RankTag.color = n.Locked ? Edge : Gold;
@@ -366,39 +372,49 @@ internal sealed class AstralSkillView : MonoBehaviour
             }
         }
         points.text = total.ToString();
-        studied.text = $"{learned} / {skills.Length - 1}";
+        studied.text = $"{learned} / {skills.Length}";
         inventoryCoins.text = $"Монеты: {progress.OwnedCoins}";
-        for (int i = 0; i < inventoryAmounts.Length; i++)
+        foreach (var material in inventoryAmounts)
         {
-            int amount = progress.OwnedOre(Workshop.OreTypes[i]);
-            inventoryAmounts[i].text = amount.ToString();
-            inventoryAmounts[i].color = amount > 0 ? Paper : Muted;
+            int amount = progress.OwnedOre(material.Key);
+            material.Value.text = amount.ToString();
+            material.Value.color = amount > 0 ? Paper : Muted;
         }
+        RenderSelection();
+        PaintRoute();
+        WireNavigation();
+        if (!raise.interactable && EventSystem.current?.currentSelectedGameObject == raise.gameObject)
+            Focus();
+    }
+
+    private void RenderSelection()
+    {
+        var active = skills[selected];
+        int current = progress.Rank(selected);
+        var offer = progress.GetOffer(selected);
+        bool isMiningLevel = selected == 0;
         seal.texture = icons[selected];
         seal.enabled = seal.texture != null;
         branch.text = active.Branch.ToUpperInvariant();
         status.text = offer.State switch
         {
-            AstralOreProgress.State.Core => "Изучен",
             AstralOreProgress.State.Locked => "Закрыт",
-            AstralOreProgress.State.MissingOre => "Нет руды",
+            AstralOreProgress.State.MissingOre => isMiningLevel ? "Мало ресурсов" : "Нет руды",
             AstralOreProgress.State.MissingCoins => "Мало монет",
             AstralOreProgress.State.MissingBoth => "Мало ресурсов",
             AstralOreProgress.State.Maxed => "Максимум",
             _ => "Доступен"
         };
-        status.color = offer.State is AstralOreProgress.State.Core or AstralOreProgress.State.Available or AstralOreProgress.State.Maxed ? Gold : Muted;
+        status.color = offer.State is AstralOreProgress.State.Available or AstralOreProgress.State.Maxed ? Gold : Muted;
         title.text = active.Name;
         type.text = active.Type;
         description.text = active.Description;
-        rankGroup.gameObject.SetActive(selected != 0);
-        rows.gameObject.SetActive(selected != 0);
+        rows.gameObject.SetActive(!isMiningLevel);
 
         float bodyY = 145 + Mathf.Max(45f, description.GetPreferredValues(active.Description, 295f, 0).y) + 10f;
-        if (selected == 0) inspector.sizeDelta = new Vector2(343, bodyY + 13);
-        else
+        int count = 0;
+        if (!isMiningLevel)
         {
-            int count = 0;
             WriteRow(ref count, "Сейчас", active.Value(current));
             WriteRow(ref count, "Далее", current == active.Max ? "Максимум" : active.Value(current + 1));
             if (active.Type == "Характеристика") WriteRow(ref count, "Начальное значение", active.Value(0));
@@ -417,63 +433,65 @@ internal sealed class AstralSkillView : MonoBehaviour
                 rowValues[i].gameObject.SetActive(false);
             }
             rows.anchoredPosition = new Vector2(24, -bodyY);
-            float rankY = bodyY + count * 22 + 15;
-            rankGroup.anchoredPosition = new Vector2(24, -rankY);
-            rank.text = $"{current} / {active.Max}";
-            for (int i = 0; i < detailDots.Length; i++)
-            {
-                detailDots[i].gameObject.SetActive(i < active.Max);
-                detailDots[i].texture = i < current ? dotOn : dotOff;
-                detailDots[i].color = i < current ? Gold : Muted;
-            }
-            bool maxed = offer.State == AstralOreProgress.State.Maxed;
-            recipe.gameObject.SetActive(!maxed);
+        }
+        float rankY = bodyY + count * 22 + 15;
+        rankGroup.anchoredPosition = new Vector2(24, -rankY);
+        rank.text = $"{current} / {active.Max}";
+        for (int i = 0; i < detailDots.Length; i++)
+        {
+            detailDots[i].gameObject.SetActive(i < active.Max);
+            detailDots[i].texture = i < current ? dotOn : dotOff;
+            detailDots[i].color = i < current ? Gold : Muted;
+        }
+        bool maxed = offer.State == AstralOreProgress.State.Maxed;
+        recipe.gameObject.SetActive(!maxed);
+        bool showCoins = offer.CoinCost > 0;
+        coinRow.gameObject.SetActive(showCoins);
+        if (showCoins)
+        {
             coinCost.text = offer.CoinCost.ToString();
             coinStock.text = offer.OwnedCoins.ToString();
             coinStock.color = offer.OwnedCoins < offer.CoinCost ? Shortage : Body;
-            for (int i = 0; i < MaterialSlots; i++)
-            {
-                bool visible = !maxed && i < offer.Materials.Count;
-                oreNames[i].gameObject.SetActive(visible);
-                oreCosts[i].gameObject.SetActive(visible);
-                oreStock[i].gameObject.SetActive(visible);
-                if (!visible) continue;
-                var line = offer.Materials[i];
-                oreNames[i].text = AstralOreProgress.OreName(line.Ore);
-                oreCosts[i].text = line.Cost.ToString();
-                oreStock[i].text = line.Owned.ToString();
-                oreStock[i].color = line.Owned < line.Cost ? Shortage : Body;
-            }
-            requirement.text = offer.State switch
-            {
-                AstralOreProgress.State.Locked => $"Сначала: {skills[offer.RequiredParent].Name}, ур. 1",
-                AstralOreProgress.State.MissingOre => "Не хватает руды",
-                AstralOreProgress.State.MissingCoins => $"Не хватает монет: {offer.CoinCost - offer.OwnedCoins}",
-                AstralOreProgress.State.MissingBoth => "Не хватает руды и монет",
-                _ => ""
-            };
-            float requirementY = maxed ? 57 : 103 + offer.Materials.Count * 19;
-            bool showRequirement = requirement.text.Length > 0;
-            requirement.gameObject.SetActive(showRequirement);
-            Place(requirement.rectTransform, 0, requirementY, 295, 25);
-            float buttonY = requirementY + (showRequirement ? 30 : 3);
-            Place((RectTransform)raise.transform, 0, buttonY, 295, 43);
-            inspector.sizeDelta = new Vector2(343, rankY + buttonY + 63);
-            raise.interactable = offer.State == AstralOreProgress.State.Available;
-            raiseText.text = offer.State switch
-            {
-                AstralOreProgress.State.Locked => "Навык закрыт",
-                AstralOreProgress.State.MissingOre => "Недостаточно руды",
-                AstralOreProgress.State.MissingCoins => "Недостаточно монет",
-                AstralOreProgress.State.MissingBoth => "Недостаточно ресурсов",
-                AstralOreProgress.State.Maxed => "Максимальный уровень",
-                _ => current == 0 ? "Изучить" : $"Улучшить до ур. {current + 1}"
-            };
         }
-        PaintRoute();
-        WireNavigation();
-        if ((selected == 0 || !raise.interactable) && EventSystem.current?.currentSelectedGameObject == raise.gameObject)
-            Focus();
+        float priceY = 20 + (showCoins ? PriceRowHeight : 0f);
+        for (int i = 0; i < MaterialSlots; i++)
+        {
+            bool visible = i < offer.Materials.Count;
+            oreRows[i].gameObject.SetActive(visible);
+            if (!visible) continue;
+            oreRows[i].anchoredPosition = new Vector2(0, -priceY);
+            priceY += PriceRowHeight;
+            var line = offer.Materials[i];
+            oreNames[i].text = AstralOreProgress.OreName(line.Ore);
+            oreCosts[i].text = line.Cost.ToString();
+            oreStock[i].text = line.Owned.ToString();
+            oreStock[i].color = line.Owned < line.Cost ? Shortage : Body;
+        }
+        requirement.text = offer.State switch
+        {
+            AstralOreProgress.State.Locked => $"Требуется «{skills[offer.RequiredParent].Name}», ур. 1",
+            AstralOreProgress.State.MissingOre => isMiningLevel ? "Не хватает материалов" : "Не хватает руды",
+            AstralOreProgress.State.MissingCoins => $"Не хватает монет: {offer.CoinCost - offer.OwnedCoins}",
+            AstralOreProgress.State.MissingBoth => "Не хватает руды и монет",
+            _ => ""
+        };
+        float requirementY = maxed ? 57 : 61 + priceY + 3;
+        bool showRequirement = requirement.text.Length > 0;
+        requirement.gameObject.SetActive(showRequirement);
+        Place(requirement.rectTransform, 0, requirementY, 295, 25);
+        float buttonY = requirementY + (showRequirement ? 30 : 3);
+        Place((RectTransform)raise.transform, 0, buttonY, 295, 43);
+        inspector.sizeDelta = new Vector2(343, rankY + buttonY + 63);
+        raise.interactable = offer.State == AstralOreProgress.State.Available;
+        raiseText.text = offer.State switch
+        {
+            AstralOreProgress.State.Locked => "Навык закрыт",
+            AstralOreProgress.State.MissingOre => isMiningLevel ? "Недостаточно материалов" : "Недостаточно руды",
+            AstralOreProgress.State.MissingCoins => "Недостаточно монет",
+            AstralOreProgress.State.MissingBoth => "Недостаточно ресурсов",
+            AstralOreProgress.State.Maxed => "Максимальный уровень",
+            _ => current == 0 && !isMiningLevel ? "Изучить" : $"Улучшить до ур. {current + 1}"
+        };
     }
 
     private void WriteRow(ref int count, string label, string value, bool highlight = false)

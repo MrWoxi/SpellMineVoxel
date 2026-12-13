@@ -11,6 +11,14 @@ public sealed class MineLighting : MonoBehaviour
     [SerializeField] private Color caveFog = new Color32(52, 70, 101, 255);
     [SerializeField, Min(0)] private float caveFogDensity = 0.026f;
 
+    [Header("Deep floor palettes")]
+    [SerializeField, ColorUsage(false)] private Color floor2 = new Color32(68, 232, 214, 255);
+    [SerializeField, ColorUsage(false)] private Color floor3 = new Color32(255, 177, 69, 255);
+    [SerializeField, ColorUsage(false)] private Color floor4 = new Color32(185, 106, 255, 255);
+    [SerializeField, ColorUsage(false)] private Color floor5 = new Color32(255, 80, 46, 255);
+    [SerializeField, Range(0, 1)] private float textureTint = 0.39f;
+    [SerializeField, Min(0.1f)] private float transitionHeight = 8f;
+
     [Header("Lantern")]
     [SerializeField] private Color lanternColor = new Color32(255, 209, 150, 255);
     [SerializeField, Min(0)] private float lanternIntensity = 16f;
@@ -22,6 +30,8 @@ public sealed class MineLighting : MonoBehaviour
     private Color sky, horizon, ground, fog;
     private float density, target;
     private double nextProbe;
+    private Color palette, targetPalette;
+    private Vector4 boundaries;
     public float UndergroundBlend { get; private set; }
 
     private void Awake()
@@ -46,8 +56,36 @@ public sealed class MineLighting : MonoBehaviour
         fog = RenderSettings.fogColor;
         density = RenderSettings.fogDensity;
         nextProbe = 0;
+        UpdatePalette();
         Apply(UndergroundBlend, sunOcclusion);
     }
+
+    private void UpdatePalette()
+    {
+        var terrain = TerrainGenerator.Main;
+        if (terrain == null) return;
+        Vector4 heights = new Vector4(terrain.FloorBoundary(2), terrain.FloorBoundary(3),
+            terrain.FloorBoundary(4), terrain.FloorBoundary(5));
+        if (boundaries != heights)
+        {
+            boundaries = heights;
+            Shader.SetGlobalVector("_MineBoundaries", heights);
+            Shader.SetGlobalVector("_MineTint2", floor2);
+            Shader.SetGlobalVector("_MineTint3", floor3);
+            Shader.SetGlobalVector("_MineTint4", floor4);
+            Shader.SetGlobalVector("_MineTint5", floor5);
+            Shader.SetGlobalFloat("_MineTintStrength", textureTint);
+        }
+
+        float Weight(float height) => Mathf.SmoothStep(0f, 1f,
+            0.5f + (height - transform.position.y) / transitionHeight);
+        targetPalette = Color.Lerp(Color.clear, floor2, Weight(heights.x));
+        targetPalette = Color.Lerp(targetPalette, floor3, Weight(heights.y));
+        targetPalette = Color.Lerp(targetPalette, floor4, Weight(heights.z));
+        targetPalette = Color.Lerp(targetPalette, floor5, Weight(heights.w));
+    }
+
+    private void OnValidate() => boundaries = default;
 
     private void LateUpdate()
     {
@@ -55,14 +93,16 @@ public sealed class MineLighting : MonoBehaviour
         if (Time.timeAsDouble >= nextProbe)
         {
             nextProbe = Time.timeAsDouble + 0.12;
+            UpdatePalette();
             var terrain = TerrainGenerator.Main;
             var chunks = ChunkSpawner.Main;
             if (terrain != null && chunks != null && chunks.IsWorldReady)
                 target = SampleCover(terrain, transform.position, out targetOcclusion);
         }
 
-        if (UndergroundBlend == target && sunOcclusion == targetOcclusion) return;
+        if (UndergroundBlend == target && sunOcclusion == targetOcclusion && palette == targetPalette) return;
         float step = Time.deltaTime / transitionSeconds;
+        palette = Vector4.MoveTowards(palette, targetPalette, step);
         UndergroundBlend = Mathf.MoveTowards(UndergroundBlend, target, step);
         sunOcclusion = Mathf.MoveTowards(sunOcclusion, targetOcclusion, step);
         Apply(UndergroundBlend, sunOcclusion);
@@ -86,21 +126,31 @@ public sealed class MineLighting : MonoBehaviour
     private void Apply(float blend, float occlusion)
     {
         if (sun != null) sun.intensity = sunlight * (1f - occlusion);
-        RenderSettings.ambientSkyColor = Color.Lerp(sky, caveSky, blend);
-        RenderSettings.ambientEquatorColor = Color.Lerp(horizon, caveHorizon, blend);
-        RenderSettings.ambientGroundColor = Color.Lerp(ground, caveGround, blend);
-        RenderSettings.fogColor = Color.Lerp(fog, caveFog, blend);
+        RenderSettings.ambientSkyColor = Color.Lerp(sky, Tint(caveSky, 0.7f), blend);
+        RenderSettings.ambientEquatorColor = Color.Lerp(horizon, Tint(caveHorizon, 0.8f), blend);
+        RenderSettings.ambientGroundColor = Color.Lerp(ground, Tint(caveGround, 0.6f), blend);
+        RenderSettings.fogColor = Color.Lerp(fog, Tint(caveFog, 0.9f), blend);
         RenderSettings.fogDensity = Mathf.Lerp(density, caveFogDensity, blend);
         if (lantern == null) return;
-        lantern.color = lanternColor;
+        lantern.color = Tint(lanternColor, 0.32f);
         lantern.range = lanternRange;
         lantern.intensity = lanternIntensity * blend;
         lantern.enabled = lantern.intensity > 0f;
+    }
+
+    private Color Tint(Color original, float amount)
+    {
+        // The palette fades from transparent black, so RGB already includes the fade weight.
+        Color result = original * (1f - palette.a * amount) + palette * (original.maxColorComponent * amount);
+        result.a = original.a;
+        return result;
     }
 
     private void OnDisable()
     {
         // Chunk streaming can temporarily disable the entire player. Preserve the blend for reactivation.
         Apply(0f, 0f);
+        Shader.SetGlobalFloat("_MineTintStrength", 0f);
+        boundaries = default;
     }
 }

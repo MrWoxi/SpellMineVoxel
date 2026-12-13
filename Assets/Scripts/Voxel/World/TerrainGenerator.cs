@@ -41,6 +41,9 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     }
 
     public float GetSurfaceHeight(float x, float z) => snapshot.GetHeight(x, z);
+    public Vector3 CorePosition => snapshot.Caves.CorePosition;
+    public int DepthFloor(float worldY) => snapshot.Caves.FloorAt(worldY);
+    public float FloorBoundary(int floor) => snapshot.Caves.FloorBoundary(floor);
 
     internal int CaveFloor(Vector3 position)
     {
@@ -91,7 +94,17 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         // Ground covers the four blocks immediately below the sampled height.
         if (terrain.LowestSurfaceHeight - topY > 4f)
         {
+            int bedrockRows = terrain.Caves.BedrockTop - chunkPosition.y;
+            if (bedrockRows >= ChunkData.ChunkSize)
+            {
+                Array.Fill(blocks, BlockType.Bedrock);
+                return new ChunkData(blocks, chunkPosition, blocks.Length);
+            }
             Array.Copy(solidChunkVoxelData, blocks, blocks.Length);
+            if (bedrockRows > 0)
+                for (int z = 0; z < ChunkData.ChunkSize; z++)
+                    Array.Fill(blocks, BlockType.Bedrock, z * ChunkData.ChunkSize * ChunkData.ChunkSize,
+                        bedrockRows * ChunkData.ChunkSize);
             return CreatePopulatedChunk(terrain, blocks, chunkPosition, blocks.Length);
         }
 

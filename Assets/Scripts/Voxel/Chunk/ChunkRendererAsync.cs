@@ -391,10 +391,16 @@ public class ChunkRendererAsync : MonoBehaviour
         tris.Add(vertexCount - 1);
         tris.Add(vertexCount - 2);
     }
-    public async Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>
-        DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius)
+    [ThreadStatic] private static System.Random breakRolls;
+
+    internal async Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>
+        DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius, int firstY, float[] maxChances)
     {
-        Vector3 localPoint = transform.InverseTransformPoint(worldHitPoint);
+        Vector3Int chunkPosition = chunkData.ChunkPosition;
+        Vector3 localHitPoint = worldHitPoint - (Vector3)chunkPosition;
+        Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localHitPoint);
+        int radius = Mathf.CeilToInt(worldRadius);
+        float sqrRadius = worldRadius * worldRadius;
         await chunkOperations.WaitAsync();
         await _semaphore.WaitAsync();
         try
@@ -403,9 +409,6 @@ public class ChunkRendererAsync : MonoBehaviour
             {
                 if (chunkData.ActiveBlockCount == 0)
                     return ((Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null), false);
-
-                Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localPoint);
-                int radius = Mathf.CeilToInt(worldRadius);
 
                 int minX = System.Math.Max(0, centerBlocksIndex.x - radius);
                 int maxX = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
@@ -416,50 +419,56 @@ public class ChunkRendererAsync : MonoBehaviour
                 int minZ = System.Math.Max(0, centerBlocksIndex.z - radius);
                 int maxZ = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
 
+                if (minX > maxX || minY > maxY || minZ > maxZ)
+                    return ((Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null), false);
+
                 int deleted = 0;
-                int index;
-                int SizeResult = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-                var positions = new Vector3[SizeResult];
-                var materialData = new Vector4[SizeResult];
+                int capacity = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+                var positions = new Vector3[capacity];
+                var materialData = new Vector4[capacity];
                 Dictionary<BlockType, int> blockCounts = null;
+                Vector3 blockCenterOffset = Vector3.one * 0.5f;
+                Vector3 localCenterOffset = blockCenterOffset - localHitPoint;
                 for (int z = minZ; z <= maxZ; z++)
                 {
+                    float dz = z + localCenterOffset.z;
+                    float sqrZ = dz * dz;
                     for (int y = minY; y <= maxY; y++)
                     {
+                        int row = chunkPosition.y + y - firstY;
+                        if ((uint)row >= maxChances.Length || maxChances[row] <= 0f) continue;
+                        float maxChance = maxChances[row];
+                        float dy = y + localCenterOffset.y;
+                        float sqrYZ = dy * dy + sqrZ;
+                        if (sqrYZ > sqrRadius) continue;
 
                         for (int x = minX; x <= maxX; x++)
                         {
-                            if (x < 0 || x >= ChunkData.ChunkSize ||
-                                y < 0 || y >= ChunkData.ChunkSize ||
-                                z < 0 || z >= ChunkData.ChunkSize)
-                            {
+                            float dx = x + localCenterOffset.x;
+                            float sqrDistance = dx * dx + sqrYZ;
+                            if (!(sqrDistance <= sqrRadius)) continue;
+
+                            int index = GetIndex(x, y, z);
+                            BlockType type = blocks[index];
+                            if (type == BlockType.Air || type == BlockType.Bedrock || type == BlockType.Error)
                                 continue;
-                            }
 
-                            var worldPosition = new Vector3Int(x, y, z) + chunkData.ChunkPosition;
-                            if (IntersectionFigure.IsIntersectionShereAndBlock(worldPosition, worldHitPoint, worldRadius))
+                            if (maxChance < 1f)
                             {
-                                index = GetIndex(x, y, z);
-
-                                BlockType type = blocks[index];
-                                if (type != BlockType.Air && type != BlockType.Bedrock)
-                                {
-
-                                    positions[deleted] = (Vector3)worldPosition + new Vector3(0.5f, 0.5f, 0.5f);
-                                    materialData[deleted] = type.GetMaterialData(worldPosition);
-                                    blocks[index] = BlockType.Air;
-
-                                    deleted++;
-                                    if (type != BlockType.Error)
-                                    {
-                                        blockCounts ??= new Dictionary<BlockType, int>();
-                                        blockCounts.TryGetValue(type, out int count);
-                                        blockCounts[type] = count + 1;
-                                    }
-                                }
-
+                                float chance = ChunkManager.BreakChanceAtDistance(maxChance, Mathf.Sqrt(sqrDistance), worldRadius);
+                                if (chance <= 0f || (breakRolls ??= new System.Random(Guid.NewGuid().GetHashCode())).NextDouble() >= chance)
+                                    continue;
                             }
 
+                            var worldPosition = new Vector3Int(x, y, z) + chunkPosition;
+                            positions[deleted] = (Vector3)worldPosition + blockCenterOffset;
+                            materialData[deleted] = type.GetMaterialData(worldPosition);
+                            blocks[index] = BlockType.Air;
+
+                            deleted++;
+                            blockCounts ??= new Dictionary<BlockType, int>();
+                            blockCounts.TryGetValue(type, out int count);
+                            blockCounts[type] = count + 1;
                         }
                     }
                 }

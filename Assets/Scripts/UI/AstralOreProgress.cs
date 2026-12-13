@@ -7,7 +7,6 @@ internal sealed class AstralOreProgress
 {
     internal enum State
     {
-        Core,
         Maxed,
         Locked,
         MissingOre,
@@ -67,7 +66,13 @@ internal sealed class AstralOreProgress
         this.canInteract = canInteract;
     }
 
-    internal int Rank(int index) => Skills[index].Parent < 0 ? Skills[index].Max : stats.AstralRank(Skills[index].Id);
+    internal int Rank(int index) => stats.AstralRank(Skills[index].Id);
+    internal bool IsLocked(int index)
+    {
+        int parent = Skills[index].Parent;
+        return parent >= 0 && Skills[parent].Id != AstralSkillCatalog.MiningLevelId && Rank(parent) == 0;
+    }
+
     internal int OwnedOre(BlockType ore) => stats != null ? stats.GetBlockCount(ore) : 0;
     internal int OwnedCoins => stats != null ? stats.SumCoins : 0;
 
@@ -75,12 +80,12 @@ internal sealed class AstralOreProgress
     {
         var skill = Skills[index];
         int ownedCoins = OwnedCoins;
-        if (skill.Parent < 0)
-            return new Offer(State.Core, Array.Empty<OreLine>(), 0, ownedCoins);
-
         int currentRank = Rank(index);
-        if (currentRank == skill.Max)
+        if (currentRank >= skill.Max)
             return new Offer(State.Maxed, Array.Empty<OreLine>(), 0, ownedCoins);
+
+        if (skill.Id == AstralSkillCatalog.MiningLevelId)
+            return PriceOffer(stats.NextMiningCost(), 0, ownedCoins);
 
         Recipe recipe = RecipeFor(skill.Id);
         int depth = Depth(index);
@@ -103,10 +108,22 @@ internal sealed class AstralOreProgress
 
         int coinCost = recipe.Coins + currentRank * (4 + 2 * depth)
             + currentRank * currentRank / 2 + (isFinal ? 5 * depth : 0);
-        if (Rank(skill.Parent) == 0)
+        if (IsLocked(index))
             return new Offer(State.Locked, materials, coinCost, ownedCoins, skill.Parent);
 
-        bool missingOre = materials.Exists(line => line.Owned < line.Cost);
+        return PriceOffer(materials, coinCost, ownedCoins);
+    }
+
+    private static Offer PriceOffer(IReadOnlyList<OreLine> materials, int coinCost, int ownedCoins)
+    {
+        bool missingOre = false;
+        foreach (OreLine line in materials)
+            if (line.Owned < line.Cost)
+            {
+                missingOre = true;
+                break;
+            }
+
         bool missingCoins = ownedCoins < coinCost;
         State state = missingOre
             ? (missingCoins ? State.MissingBoth : State.MissingOre)
@@ -133,6 +150,7 @@ internal sealed class AstralOreProgress
 
     internal static string OreName(BlockType ore) => ore switch
     {
+        Stone => "Камень",
         BlockType.Coal => "Уголь",
         BlockType.Copper => "Медь",
         BlockType.Tin => "Олово",

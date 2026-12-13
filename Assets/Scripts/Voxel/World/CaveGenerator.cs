@@ -8,6 +8,7 @@ internal sealed class CaveGenerator
     private const int ChunkSize = ChunkData.ChunkSize;
     private const int CellSpacing = 164;
     private const int LayerSpacing = 64;
+    private const int LastLayer = 2; // Deep layers 0..2 are floors 3..5.
     private const int HorizontalJitter = 9;
     private const int VerticalJitter = 5;
     private const int ChamberReach = 49;
@@ -22,6 +23,9 @@ internal sealed class CaveGenerator
     private readonly Volume[] entryChambers;
     private readonly Route[] entryRoutes;
     private readonly Vector3Int deepAnchor;
+    private readonly Vector3Int coreLanding;
+    internal Vector3 CorePosition => coreLanding + new Vector3(0.5f, 2f, 0.5f);
+    internal int BedrockTop => deepAnchor.y - LastLayer * LayerSpacing - LayerSpacing / 2;
     private readonly float entryBoundary, lowerBoundary, deepBoundary;
 
     // Change floor halfway along the vertical drop between successive halls.
@@ -30,8 +34,18 @@ internal sealed class CaveGenerator
         if (y > entryBoundary) return 0;
         if (y > lowerBoundary) return 1;
         if (y > deepBoundary) return 2;
-        return 3 + Mathf.FloorToInt((deepAnchor.y - y) / LayerSpacing + 0.5f);
+        if (y > FloorBoundary(4)) return 3;
+        return y > FloorBoundary(5) ? 4 : 5;
     }
+
+    internal float FloorBoundary(int floor) => floor switch
+    {
+        1 => entryBoundary,
+        2 => lowerBoundary,
+        3 => deepBoundary,
+        4 or 5 => deepAnchor.y - (floor - 3.5f) * LayerSpacing,
+        _ => throw new ArgumentOutOfRangeException(nameof(floor))
+    };
 
     internal CaveGenerator(int worldSeed, Vector3Int entranceSurface, int approachSurfaceY)
     {
@@ -52,6 +66,11 @@ internal sealed class CaveGenerator
         Vector3Int westPocket = At(99, -4, -59);
         Vector3Int lowerPocket = At(228, -44, 163);
         deepAnchor = At(390, -99, 34);
+        // Follow the same two downhill edges as the player leaving the third hall.
+        Vector2Int cell = Vector2Int.zero;
+        for (int layer = 0; layer < LastLayer; layer++)
+            cell = DownhillCell(cell.x, cell.y, layer, NodeKey(cell.x, cell.y, layer));
+        coreLanding = NodeFloor(cell.x, cell.y, LastLayer, NodeKey(cell.x, cell.y, LastLayer));
         entryBoundary = (approachSurfaceY + hall.y) * 0.5f;
         lowerBoundary = (hall.y + lowerHall.y) * 0.5f;
         deepBoundary = (lowerHall.y + deepAnchor.y) * 0.5f;
@@ -113,7 +132,7 @@ internal sealed class CaveGenerator
         const int horizontalReach = CellSpacing + HorizontalJitter + PassageReach;
         int lastY = origin.y + ChunkSize - 1;
         int firstLayer = Math.Max(0, CeilDivide(deepAnchor.y - lastY - LayerSpacing - VerticalJitter, LayerSpacing));
-        int lastLayer = FloorDivide(deepAnchor.y - origin.y + VerticalJitter + ChamberHeight, LayerSpacing);
+        int lastLayer = Math.Min(LastLayer, FloorDivide(deepAnchor.y - origin.y + VerticalJitter + ChamberHeight, LayerSpacing));
         if (firstLayer > lastLayer) return solidCount;
 
         int firstX = CeilDivide(origin.x - deepAnchor.x - horizontalReach, CellSpacing);
@@ -134,11 +153,12 @@ internal sealed class CaveGenerator
                 Offset(floor, ChamberReach, ChamberHeight, ChamberReach)).Overlaps(origin))
                 CarveDeepChamber(blocks, origin, floor, key, ref solidCount);
 
-            int downhillChoices = layer == 0 && x == 0 ? 4 : 8;
-            var downhill = Displacement((int)(key % downhillChoices));
-            Vector3Int lowerFloor = NodeFloor(x + downhill.x, z + downhill.y, layer + 1,
-                NodeKey(x + downhill.x, z + downhill.y, layer + 1));
-            CarveDeepRoute(blocks, origin, floor, lowerFloor, Mix(key ^ 0xe7dcb16fu), ref solidCount);
+            if (layer < LastLayer)
+            {
+                var next = DownhillCell(x, z, layer, key);
+                Vector3Int lowerFloor = NodeFloor(next.x, next.y, layer + 1, NodeKey(next.x, next.y, layer + 1));
+                CarveDeepRoute(blocks, origin, floor, lowerFloor, Mix(key ^ 0xe7dcb16fu), ref solidCount);
+            }
 
             // Only own edges in one horizontal direction to avoid drawing two tunnels for the same pair.
             if ((key >> 8) % 100 < 53)
@@ -150,8 +170,22 @@ internal sealed class CaveGenerator
             }
         }
 
+        // Protect the landing even where another tunnel crosses underneath it.
+        Vector3Int local = coreLanding - origin;
+        for (int z = Math.Max(0, local.z - 3); z <= Math.Min(ChunkSize - 1, local.z + 3); z++)
+        for (int y = Math.Max(0, local.y - 1); y <= Math.Min(ChunkSize - 1, local.y + 5); y++)
+        for (int x = Math.Max(0, local.x - 3); x <= Math.Min(ChunkSize - 1, local.x + 3); x++)
+        {
+            int index = x + ChunkSize * (y + ChunkSize * z);
+            if (blocks[index] != BlockType.Air) solidCount--;
+            blocks[index] = y < local.y ? BlockType.Bedrock : BlockType.Air;
+            if (blocks[index] != BlockType.Air) solidCount++;
+        }
         return solidCount;
     }
+
+    private static Vector2Int DownhillCell(int x, int z, int layer, uint key) =>
+        new Vector2Int(x, z) + Displacement((int)(key % (layer == 0 && x == 0 ? 4 : 8)));
 
     private uint NodeKey(int x, int z, int layer) => unchecked(Mix(seed ^
         (uint)x * 0x9e3779b9u ^ (uint)z * 0xc2b2ae35u ^ (uint)layer * 0x85ebca6bu));

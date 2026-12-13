@@ -34,12 +34,13 @@ public class ExplosionDestroyed : Explosion
 
     public override void Explode(Vector3 point)
     {
-        if (exploded) return;
+        if (exploded || ExpeditionFinale.Won) return;
         exploded = true;
 
         float radius = data.Radius;
         if (!float.IsFinite(radius) || radius <= 0f) return;
         DamageCaster(point, radius);
+        if (ExpeditionFinale.TryBreak(caster, castingLife, point, radius)) return;
         ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
         if (chunks != null) DestroyTerrain(chunks, radius, point);
 
