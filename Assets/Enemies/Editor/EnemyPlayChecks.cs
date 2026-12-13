@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using SpellMineVoxel.Enemies;
 using SpellMineVoxel.Enemies.Navigation;
 using Object = UnityEngine.Object;
@@ -27,7 +28,7 @@ public static class EnemyPlayChecks
         {
             if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Active, false)) return;
             SessionState.SetBool(Active, false);
-            deadline = EditorApplication.timeSinceStartup + 100;
+            deadline = EditorApplication.timeSinceStartup + (SessionState.GetBool(MineCheck, false) ? 300 : 120);
             checks = SessionState.GetBool(MineCheck, false) ? CheckGeneratedMine() : Combat();
             SessionState.SetBool(MineCheck, false);
             frame = -1;
@@ -108,12 +109,21 @@ public static class EnemyPlayChecks
 
     private static IEnumerator CheckGeneratedMine()
     {
+        // Keep both world loads within the test budget. Only the local surface is used.
+        LimitTestWorld();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, _) =>
+        {
+            if (scene.name == SceneLoader.GameScene) LimitTestWorld();
+        };
+        while (ChunkSpawner.Main == null || !ChunkSpawner.Main.IsWorldReady) yield return null;
         var encounter = Object.FindAnyObjectByType<EnemyEncounter>();
         Require(encounter != null && encounter.Factory != null, "SampleScene encounter failed to initialize");
         var stats = encounter.Target.GetComponent<PlayerStats>();
         var testConfig = new SerializedObject(encounter);
         ConfigureSurfaceTest(testConfig, stats);
         testConfig.FindProperty("spawnInterval").floatValue = 0.5f;
+        testConfig.FindProperty("minimumRadius").floatValue = 7f;
+        testConfig.FindProperty("maximumRadius").floatValue = 20f;
         testConfig.ApplyModifiedPropertiesWithoutUndo();
         stats.MaxHp = 10000;
         stats.Hp = stats.MaxHp;
@@ -121,8 +131,11 @@ public static class EnemyPlayChecks
         var firstPositions = new Dictionary<EnemyAgent, Vector3>();
         float largestApproach = 0;
         int peak = 0;
+        float spawnDeadline = Time.time + 45;
         while (types.Count < 3 || largestApproach < 3f || peak < 6)
         {
+            Require(Time.time < spawnDeadline,
+                $"Surface spawn stalled: {types.Count} kinds, peak {peak}, approach {largestApproach:F1} m");
             peak = Mathf.Max(peak, encounter.Factory.Count);
             foreach (var enemy in encounter.GetComponentsInChildren<EnemyAgent>())
             {
@@ -150,12 +163,31 @@ public static class EnemyPlayChecks
         var wand = stats.GetComponentInChildren<WandEffectDestroyed>();
         var playerCamera = stats.GetComponentInChildren<Camera>();
         var combat = stats.GetComponent<PlayerCombat>();
-        var playerInput = stats.GetComponent<PlayerWandInput>();
-        var controller = stats.GetComponent<PlayerController>();
+        var oldWorld = ChunkManager.Main;
+        var oldSeed = TerrainGenerator.Main.WorldSeed;
+        bool fixedSeed = new SerializedObject(TerrainGenerator.Main.GetComponent<OreGenerator>())
+            .FindProperty("useFixedWorldSeed").boolValue;
+        stats.MoveSpeedMultiplier = 1.2f;
+        const System.Reflection.BindingFlags playerMethods =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(PlayerStats).GetMethod("AddMinedBlocks", playerMethods)
+            .Invoke(stats, new object[] { new Dictionary<BlockType, int> { [BlockType.Stone] = 5, [BlockType.Coal] = 2 }, 0f });
+        Require(stats.GetBlockCount(BlockType.Stone) > 0 && stats.GetBlockCount(BlockType.Coal) > 0,
+            "Missing blocks in death fixture");
+        typeof(PlayerStats).GetMethod("CommitAstralRank", playerMethods)
+            .Invoke(stats, new object[] { "core", 1 });
+        Require(stats.DestructionLevel == 1, "Missing mining upgrade in death fixture");
         var settings = new SerializedObject(combat);
         Require(settings.FindProperty("hurtSound").objectReferenceValue is AudioClip &&
             settings.FindProperty("deathSound").objectReferenceValue is AudioClip, "Player feedback audio missing");
         Require(wand != null && playerCamera != null && wand.CanUseLeft(), "Player wand is not ready");
+        using (var actions = new InputSystem_Actions())
+            foreach (var binding in actions.Player.Get().bindings)
+                Require(binding.path != "<Mouse>/rightButton", "Unexpected right mouse gameplay binding");
+        foreach (var animator in stats.GetComponentsInChildren<Animator>(true))
+            if (animator.runtimeAnimatorController != null)
+                foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                    Require(clip.name != "RightAnimation", "Unexpected secondary attack clip");
         stats.SumCoins = 19;
         stats.Hp = 1;
         // A bomber may have just removed the ground. Wait for the player to land.
@@ -173,14 +205,56 @@ public static class EnemyPlayChecks
         Require(wand.TryEffectLeft(), "Failed to fire the wand at the player's feet");
         float until = Time.time + 0.9f;
         while (stats.Hp > 0 && Time.time < until) yield return null;
-        Require(stats.Hp == 0 && combat.IsDying && !wand.CanUseLeft() && stats.SumCoins == 0,
+        Require(stats.Hp == 0 && combat.IsDying && !wand.CanUseLeft(),
             $"Downward shot: {feet} to {floor.point} from {launch}, hits {encounter.Target.HitCount - hits}, " +
-            $"HP {stats.Hp}, protected {combat.IsProtected}, dying {combat.IsDying}, coins {stats.SumCoins}");
-        until = Time.time + 3;
-        while (stats.Hp == 0 && Time.time < until) yield return null;
-        Require(stats.Hp == stats.MaxHp && !combat.IsDying && controller.enabled && playerInput.enabled &&
-            wand.CanUseLeft() && combat.IsProtected, "Input or HP failed to recover after self-damage");
-        Debug.Log("PASS downward wand shot in SampleScene, self-kill, resource loss and restored controls");
+            $"HP {stats.Hp}, dying {combat.IsDying}");
+        float showBy = Time.unscaledTime + 5f;
+        GameObject defeat;
+        while ((defeat = GameObject.Find("Expedition Defeat")) == null && stats != null &&
+            Time.unscaledTime < showBy) yield return null;
+        Require(defeat != null, "Missing expedition defeat screen after the death animation");
+        float holdUntil = Time.unscaledTime + 2f;
+        while (Time.unscaledTime < holdUntil) yield return null;
+        Require(defeat != null && defeat.activeInHierarchy && stats != null && oldWorld != null &&
+            Time.timeScale == 0f && !wand.CanUseLeft(), "Defeat must pause the run until the restart click");
+
+        var values = new HashSet<string>();
+        foreach (var label in defeat.GetComponentsInChildren<TMPro.TMP_Text>())
+            values.Add(label.text.Replace(" ", "").Replace("\u00A0", "").Replace("\u202F", ""));
+        Require(values.Contains("19") && values.Contains("1") && values.Contains(stats.TotalBlocksMined.ToString()),
+            "Missing coins, mining level or block count on the defeat screen");
+        var buttons = defeat.GetComponentsInChildren<UnityEngine.UI.Button>();
+        Require(buttons.Length == 1 && buttons[0].IsInteractable() && EventSystem.current != null,
+            "Expected one accessible restart button and an EventSystem");
+        var click = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+        Require(ExecuteEvents.Execute(buttons[0].gameObject, click, ExecuteEvents.pointerClickHandler),
+            "Restart click was not handled");
+        Debug.Log("PASS defeat screen, paused run, statistics and restart click");
+        while (stats != null || ChunkSpawner.Main == null || !ChunkSpawner.Main.IsWorldReady) yield return null;
+        yield return null;
+        var fresh = PlayerStats.MainPlayerStats;
+        Require(defeat == null && Time.timeScale == 1f && oldWorld == null && wand == null &&
+            (fixedSeed || TerrainGenerator.Main.WorldSeed != oldSeed),
+            "The previous world survived the restart");
+        Require(fresh != null && fresh.Hp == fresh.MaxHp && fresh.MaxHp < 10000 &&
+            fresh.Mana == fresh.MaxMana && fresh.TotalBlocksMined == 0 && fresh.SumCoins == 0 &&
+            fresh.DestructionLevel == 0 && Mathf.Approximately(fresh.MoveSpeedMultiplier, 1f),
+            "Run progression survived death");
+        foreach (BlockType type in Enum.GetValues(typeof(BlockType)))
+            Require(fresh.GetBlockCount(type) == 0, "Inventory survived death: " + type);
+        Require(fresh.GetComponent<PlayerController>().isActiveAndEnabled &&
+            fresh.GetComponent<PlayerWandInput>().isActiveAndEnabled &&
+            fresh.GetComponentInChildren<WandEffectDestroyed>().CanUseLeft(), "New player input is blocked");
+        Debug.Log("PASS self-kill, fresh world, reset inventory, upgrades, health, mana and controls");
+    }
+
+    private static void LimitTestWorld()
+    {
+        if (ChunkSpawner.Main == null) return;
+        var spawner = new SerializedObject(ChunkSpawner.Main);
+        spawner.FindProperty("ChunkViewRadiusXZ").intValue = 3;
+        spawner.FindProperty("ChunkViewRadiusY").intValue = 2;
+        spawner.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void Tick()
@@ -296,17 +370,36 @@ public static class EnemyPlayChecks
         Require(visual == null, "Enemy death visual leaked");
 
         var ball = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Spells/FireBall.prefab");
-        void Detonate(Vector3 point)
+        void Detonate(Vector3 point, float radius = 3)
         {
             var shot = Object.Instantiate(ball, point, Quaternion.identity);
-            shot.GetComponent<FireBallData>().Radius = 3;
+            shot.GetComponent<FireBallData>().Radius = radius;
             var effect = shot.GetComponent<FireBallEffect>();
             effect.ExplodeAndDestroy(point, false);
             effect.ExplodeAndDestroy(point, false);
         }
 
         Vector3 center = encounter.Target.AimPoint;
-        Detonate(center + Vector3.right * 5);
+        Vector3 rest = camera.transform.localPosition;
+        var vignette = GameObject.Find("HealthHud/HitVignette").GetComponent<UnityEngine.UI.Image>();
+        var peaks = new float[4];
+        for (int i = 0; i < peaks.Length; i++)
+        {
+            var point = center + Vector3.right * (i == 0 ? 30 : 7);
+            Detonate(point, i == 2 ? 6 : 3);
+            if (i == 3) Detonate(point);
+            until = Time.time + 0.4f;
+            while (Time.time < until)
+            {
+                yield return null;
+                peaks[i] = Mathf.Max(peaks[i], Vector3.Distance(rest, camera.transform.localPosition));
+                Require(!vignette.enabled && stats.Hp == stats.MaxHp, "Harmless blast applied hit feedback");
+            }
+            Require(camera.transform.localPosition == rest, "Shake left a camera offset");
+        }
+        Require(peaks[0] == 0 && peaks[1] > 0 && peaks[2] > peaks[1] && peaks[3] > peaks[1],
+            "Unexpected shake amplitudes: " + string.Join(", ", peaks));
+        Debug.Log("PASS shake peaks (far, normal, large, double) " + string.Join(", ", peaks));
         var cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cover.transform.position = center + Vector3.right;
         cover.transform.localScale = new Vector3(0.2f, 2, 2);
@@ -325,7 +418,6 @@ public static class EnemyPlayChecks
         Require(Mathf.Approximately(stats.Hp, stats.MaxHp - 20), "Point-blank damage must apply exactly once");
         until = Time.time + 0.08f;
         while (Time.time < until) yield return null;
-        var vignette = GameObject.Find("HealthHud/HitVignette").GetComponent<UnityEngine.UI.Image>();
         Require(Quaternion.Angle(camera.transform.localRotation, originalRotation) > 0.1f && vignette.enabled,
             "Missing first-person hit reaction");
         until = Time.time + 0.6f;
@@ -375,6 +467,15 @@ public static class EnemyPlayChecks
     private static IEnumerator CheckBomberTerrain(EnemyEncounter encounter, PlayerStats stats)
     {
         var world = new GameObject("Blast chunks").AddComponent<ChunkManager>();
+        // Edited chunks are refreshed through the spawner, even in this two-chunk fixture.
+        var spawner = world.gameObject.AddComponent<ChunkSpawner>();
+        spawner.enabled = false;
+        var spawnerSettings = new SerializedObject(spawner);
+        spawnerSettings.FindProperty("chunkManager").objectReferenceValue = world;
+        spawnerSettings.ApplyModifiedPropertiesWithoutUndo();
+        var worldSettings = new SerializedObject(world);
+        worldSettings.FindProperty("chunkSpawner").objectReferenceValue = spawner;
+        worldSettings.ApplyModifiedPropertiesWithoutUndo();
         ChunkRendererAsync Chunk(int x, params int[] localX)
         {
             var root = new GameObject("Blast chunk " + x);
@@ -710,13 +811,8 @@ public static class EnemyPlayChecks
         while (terrain.MoveNext()) yield return null;
         stats.SumCoins = 37;
         stats.MoveSpeedMultiplier = 1.2f;
-        var oldShot = Object.Instantiate(ball, Vector3.up * 12, Quaternion.identity);
-        oldShot.GetComponent<Rigidbody>().isKinematic = true;
-        oldShot.GetComponent<FireBallData>().Radius = 3;
-        int deaths = 0, balances = 0, inventories = 0;
+        int deaths = 0;
         stats.IsDied += () => deaths++;
-        stats.CountCoinsUpdate += _ => balances++;
-        stats.BlockCountsChanged += () => inventories++;
         player.transform.position += Vector3.right * 2;
         factory.Spawn(archer, At(6));
         stats.Hp = 1;
@@ -724,31 +820,12 @@ public static class EnemyPlayChecks
         factory.Spawn(bomber, At(1.7f) + Vector3.right * 2);
         until = Time.time + 2;
         while (stats.Hp > 0 && Time.time < until) yield return null;
-        Require(stats.Hp == 0 && stats.SumCoins == 0 && stats.GetBlockCount(BlockType.Copper) == 0 &&
-            stats.GetBlockCount(BlockType.Gold) == 0 && stats.GetBlockCount(BlockType.Stone) == 1,
-            "Death must clear ores and coins and preserve common materials");
+        Require(stats.Hp == 0 && deaths == 1, "Enemy damage should trigger death exactly once");
         until = Time.time + 0.6f;
         while (Time.time < until) yield return null;
         var fade = GameObject.Find("HealthHud/DeathFade").GetComponent<UnityEngine.UI.Image>();
         Require(stats.Hp == 0 && camera.transform.localPosition.y < eye.y - 0.05f && fade.enabled,
-            "Death should lower the first-person camera before respawn");
-        until = Time.time + 2;
-        while (stats.Hp == 0 && Time.time < until) yield return null;
-        yield return null;
-        Require(factory.Count == 0 && stats.Hp == stats.MaxHp && stats.SumCoins == 0,
-            $"Respawn failed: {factory.Count} enemies, {stats.Hp} HP, {stats.SumCoins} coins");
-        Require(player.transform.position == Vector3.up * 0.9f && camera.transform.localPosition == eye,
-            $"Position after respawn: player {player.transform.position}, camera {camera.transform.localPosition}");
-        Require(Mathf.Approximately(stats.MoveSpeedMultiplier, 1.2f), "Respawn removed the speed upgrade");
-        Require(deaths == 1 && balances == 1 && inventories == 1, "Death did not notify each listener exactly once");
-        encounter.Target.TakeDamage(new DamageInfo(1, Faction.Enemy, player.transform.position));
-        var closeShot = Object.Instantiate(ball, encounter.Target.AimPoint, Quaternion.identity);
-        closeShot.GetComponent<FireBallEffect>().ExplodeAndDestroy(encounter.Target.AimPoint, false);
-        Require(stats.Hp == stats.MaxHp, "No protection after respawn");
-        until = Time.time + 3.2f;
-        while (Time.time < until) yield return null;
-        oldShot.GetComponent<FireBallEffect>().ExplodeAndDestroy(encounter.Target.AimPoint, false);
-        Require(stats.Hp == stats.MaxHp && !fade.enabled, "A previous life's projectile hit the respawned player");
-        Debug.Log("PASS death animation, ore and coin loss, preserved upgrades, respawn and immunity");
+            "Death should lower the first-person camera before loading");
+        Debug.Log("PASS lethal enemy hit and death animation. RunMine checks the complete restart.");
     }
 }

@@ -11,7 +11,6 @@ public class ExplosionDestroyed : Explosion
     private readonly HashSet<EnemyHealth> damaged = new();
     private PlayerStats caster;
     private PlayerCombatTarget casterTarget;
-    private int castingLife;
     private bool exploded;
 
     protected override void Awake()
@@ -24,7 +23,6 @@ public class ExplosionDestroyed : Explosion
     {
         caster = player;
         casterTarget = player != null ? player.GetComponent<PlayerCombatTarget>() : null;
-        castingLife = player != null ? player.LifeVersion : 0;
     }
 
     public override void Explode() => Explode(transform.position);
@@ -39,8 +37,12 @@ public class ExplosionDestroyed : Explosion
 
         float radius = data.Radius;
         if (!float.IsFinite(radius) || radius <= 0f) return;
-        DamageCaster(point, radius);
-        if (ExpeditionFinale.TryBreak(caster, castingLife, point, radius)) return;
+        if (casterTarget != null && caster != null)
+        {
+            casterTarget.NotifyBlast(point, radius);
+            DamageCaster(point, radius);
+        }
+        if (ExpeditionFinale.TryBreak(caster, point, radius)) return;
         ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
         if (chunks != null) DestroyTerrain(chunks, radius, point);
 
@@ -63,8 +65,7 @@ public class ExplosionDestroyed : Explosion
 
     private void DamageCaster(Vector3 point, float radius)
     {
-        if (casterTarget == null || caster == null || caster.LifeVersion != castingLife || maximumSelfDamage <= 0f)
-            return;
+        if (maximumSelfDamage <= 0f) return;
 
         Vector3 nearest = casterTarget.ClosestBodyPoint(point);
         float distance = Vector3.Distance(nearest, point);
@@ -79,7 +80,7 @@ public class ExplosionDestroyed : Explosion
     {
         try
         {
-            await chunks.DestroyBlocksInChunks(radius, point, data.Force, caster, castingLife);
+            await chunks.DestroyBlocksInChunks(radius, point, data.Force, caster);
         }
         catch (Exception exception)
         {

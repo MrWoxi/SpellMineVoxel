@@ -48,7 +48,6 @@ namespace SpellMineVoxel.Enemies
             { new(100, 2), new(10000, 100), new(1000000, 1000) };
 
         private readonly EnemyPlayerView view = new EnemyPlayerView();
-        private PlayerCombat playerCombat;
         private EnemySpawnPlanner planner;
         private float spawnProgress, retryAt;
         private float nextLowerCheck;
@@ -105,7 +104,7 @@ namespace SpellMineVoxel.Enemies
             Target = player.GetComponent<PlayerCombatTarget>();
             if (Target == null) Target = player.gameObject.AddComponent<PlayerCombatTarget>();
             if (playerCamera == null) playerCamera = player.GetComponentInChildren<Camera>();
-            playerCombat = player.GetComponent<PlayerCombat>();
+            var playerCombat = player.GetComponent<PlayerCombat>();
             if (playerCombat == null) playerCombat = player.gameObject.AddComponent<PlayerCombat>();
             playerCombat.Initialize(Target, player);
 
@@ -120,7 +119,7 @@ namespace SpellMineVoxel.Enemies
         private void OnEnable()
         {
             if (Factory == null) return;
-            player.IsDied += ResetEncounter;
+            player.IsDied += Factory.Clear;
             ResetSpawnSchedule();
         }
 
@@ -137,7 +136,7 @@ namespace SpellMineVoxel.Enemies
         private void LateUpdate()
         {
             if (Time.timeScale <= 0 || player == null || Target == null || !Target.isActiveAndEnabled ||
-                player.Hp <= 0 || playerCombat.IsProtected) return;
+                player.Hp <= 0) return;
 
             float now = Time.time;
             view.Capture(playerCamera);
@@ -220,13 +219,6 @@ namespace SpellMineVoxel.Enemies
             return true;
         }
 
-        private void ResetEncounter()
-        {
-            Factory.Clear();
-            index = 0;
-            ResetSpawnSchedule();
-        }
-
         private void ResetSpawnSchedule()
         {
             spawnProgress = 0;
@@ -236,7 +228,7 @@ namespace SpellMineVoxel.Enemies
 
         private void OnDisable()
         {
-            if (player != null) player.IsDied -= ResetEncounter;
+            if (player != null && Factory != null) player.IsDied -= Factory.Clear;
             Factory?.Clear();
         }
     }

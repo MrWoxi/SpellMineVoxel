@@ -19,6 +19,7 @@ internal sealed class AstralSkillView : MonoBehaviour
     private static readonly Color Body = new Color32(199, 220, 208, 255);
     private static readonly Color Muted = new Color32(155, 171, 178, 255);
     private static readonly Color Gold = new Color32(251, 185, 84, 255);
+    private static readonly Color UpgradeReady = new Color32(108, 255, 202, 255);
     private static readonly Color Edge = new Color32(98, 85, 101, 255);
     private static readonly Color Rust = new Color32(230, 144, 78, 255);
     private static readonly Color Shortage = new Color32(255, 163, 156, 255);
@@ -29,8 +30,8 @@ internal sealed class AstralSkillView : MonoBehaviour
     private sealed class Node
     {
         public UnityEngine.UI.Button Button;
-        public TMP_Text Caption, Rank;
-        public RawImage Rim, Face, Icon;
+        public TMP_Text Caption, Rank, UpgradeMark;
+        public RawImage UpgradeGlow, Rim, Face, Icon;
         public UnityEngine.UI.Image RankTag;
         public bool Locked;
         public RawImage[] Dots;
@@ -183,6 +184,8 @@ internal sealed class AstralSkillView : MonoBehaviour
         // The narrow rank tag and decorative items are not raycast targets.
         var hit = Paint(tile, Color.clear);
         hit.raycastTarget = true;
+        // Keep the mint contour visible outside the gold focus ring and clear of the rank dots.
+        view.UpgradeGlow = Artwork(tile, "UpgradeGlow", stamp, -7, -8, side + 14, side + 14, UpgradeReady);
         view.Rim = Artwork(tile, "Outline", stamp, -4, -4, side + 8, side + 8, Edge);
         Artwork(tile, "StampShadow", stamp, -1, -1, side + 2, side + 2, Ink);
         view.Face = Artwork(tile, "Stamp", stamp, 1.5f, 1.5f, side - 3, side - 3, Swatch(skill.Branch));
@@ -201,6 +204,7 @@ internal sealed class AstralSkillView : MonoBehaviour
         float rankY = index == 0 ? 9 : radius - 4;
         view.RankTag = Paint(At(tile, "RankTag", rankX, rankY, 21, 17), Gold);
         view.Rank = Text(tile, "RankValue", "0", rankX, rankY, 21, 16, 15, Ink, TextAlignmentOptions.Center);
+        view.UpgradeMark = Text(tile, "UpgradeMark", "+", rankX + 18, rankY, 12, 16, 17, Ink, TextAlignmentOptions.Center);
         bool split = Array.IndexOf(CaptionOnTwoLines, skill.Id) >= 0;
         string caption = split ? skill.Name.Replace(' ', '\n') : skill.Name;
         view.Caption = Text(tile, "Caption", caption, radius - 88, side + 14, 176, split ? 41 : 23, 17, Body,
@@ -359,10 +363,15 @@ internal sealed class AstralSkillView : MonoBehaviour
             total += learnedRank;
             if (learnedRank > 0) learned++;
             var n = nodes[i];
-            n.Locked = progress.IsLocked(i);
+            var state = progress.GetOffer(i).State;
+            n.Locked = state == AstralOreProgress.State.Locked;
+            bool ready = state == AstralOreProgress.State.Available;
+            n.UpgradeGlow.enabled = ready;
+            n.UpgradeMark.enabled = ready;
             n.Rank.text = n.Locked ? "-" : learnedRank.ToString();
             n.Rank.color = n.Locked ? Body : Ink;
-            n.RankTag.color = n.Locked ? Edge : Gold;
+            n.RankTag.color = ready ? UpgradeReady : n.Locked ? Edge : Gold;
+            n.RankTag.rectTransform.sizeDelta = new Vector2(ready ? 32 : 21, 17);
             n.Icon.color = n.Locked ? new Color(.53f, .53f, .57f, .82f) : Color.white;
             n.Face.color = n.Locked ? Color.Lerp(Swatch(skills[i].Branch), Ink, .72f) : Swatch(skills[i].Branch);
             for (int j = 0; j < n.Dots.Length; j++)
@@ -405,7 +414,12 @@ internal sealed class AstralSkillView : MonoBehaviour
             AstralOreProgress.State.Maxed => "Максимум",
             _ => "Доступен"
         };
-        status.color = offer.State is AstralOreProgress.State.Available or AstralOreProgress.State.Maxed ? Gold : Muted;
+        status.color = offer.State switch
+        {
+            AstralOreProgress.State.Available => UpgradeReady,
+            AstralOreProgress.State.Maxed => Gold,
+            _ => Muted
+        };
         title.text = active.Name;
         type.text = active.Type;
         description.text = active.Description;

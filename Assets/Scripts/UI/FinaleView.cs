@@ -30,6 +30,49 @@ internal static class FinaleView
         return root;
     }
 
+    internal static GameObject Defeat(int seconds, long blocks, int level, int coins)
+    {
+        var root = Overlay();
+        root.name = "Expedition Defeat";
+        root.AddComponent<Image>().color = new Color32(5, 9, 23, 228);
+        Color coral = new Color32(255, 139, 114, 255);
+        var rim = Box(root.transform, "Coral rim", 744, 504, 0, coral);
+        var panel = Box(rim, "Defeat", 740, 500, 0, new Color32(20, 26, 47, 255));
+        Label(panel, "Экспедиция провалена", 42, 177, coral);
+        Box(panel, "Divider", 596, 2, 122, new Color32(77, 82, 107, 255));
+        Box(panel, "Gem", 12, 12, 122, coral).localRotation = Quaternion.Euler(0, 0, 45);
+
+        Stat(panel, "Время экспедиции", $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}", 76);
+        Stat(panel, "Добыто блоков", blocks.ToString(), 24);
+        Stat(panel, "Уровень добычи", level.ToString(), -28);
+        Stat(panel, "Монет в кошельке", coins.ToString(), -80);
+
+        var restart = Action(panel, "Начать новый забег", 0, WorkshopCounter.Gold, Color.black,
+            width: 396, y: -174);
+        restart.onClick.AddListener(() =>
+        {
+            if (!restart.interactable) return;
+            restart.interactable = false;
+            SceneLoader.LoadGame();
+        });
+        restart.Select();
+        return root;
+    }
+
+    private static void Stat(RectTransform parent, string caption, string value, float y)
+    {
+        var row = Box(parent, caption, 596, 48, y, Color.clear);
+        var key = Label(row, caption, 25, 0, new Color32(194, 205, 230, 255));
+        key.alignment = TextAlignmentOptions.Left;
+        var number = Label(row, value, 27, 0, Color.white);
+        number.alignment = TextAlignmentOptions.Right;
+        number.rectTransform.sizeDelta = new Vector2(300, 42);
+        number.rectTransform.anchoredPosition = new Vector2(148, 0);
+        number.fontSizeMin = 16;
+        number.fontSizeMax = 27;
+        number.enableAutoSizing = true;
+    }
+
     private static GameObject Overlay()
     {
         var root = new GameObject("Expedition Overlay", typeof(RectTransform), typeof(Canvas),
@@ -54,7 +97,7 @@ internal static class FinaleView
         return image.rectTransform;
     }
 
-    private static void Label(RectTransform parent, string text, float size, float y, Color color)
+    private static TextMeshProUGUI Label(RectTransform parent, string text, float size, float y, Color color)
     {
         var label = new GameObject("Label", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         label.transform.SetParent(parent, false);
@@ -66,15 +109,18 @@ internal static class FinaleView
         label.color = color;
         label.text = text;
         label.raycastTarget = false;
+        return label;
     }
 
-    private static void Action(RectTransform parent, string text, float x, Color color, Color ink, UnityAction click)
+    private static Button Action(RectTransform parent, string text, float x, Color color, Color ink,
+        UnityAction click = null, float width = 286, float y = -137)
     {
-        var box = Box(parent, text, 286, 68, -137, color);
+        var box = Box(parent, text, width, 68, y, color);
         box.anchoredPosition += Vector2.right * x;
         var button = box.gameObject.AddComponent<Button>();
         button.targetGraphic = box.GetComponent<Image>();
-        button.onClick.AddListener(click);
+        if (click != null) button.onClick.AddListener(click);
         Label(box, text, 24, 0, ink);
+        return button;
     }
 }

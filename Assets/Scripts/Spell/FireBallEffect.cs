@@ -27,7 +27,6 @@ public class FireBallEffect : MonoBehaviour
     private double lastRicochetTime = double.NegativeInfinity;
     private Action<Vector3, Vector3, float> firstImpact;
     private PlayerStats caster;
-    private int castingLife;
 
     private void Awake()
     {
@@ -47,7 +46,6 @@ public class FireBallEffect : MonoBehaviour
         incomingVelocity = velocity;
         previousPosition = body.position;
         caster = owner;
-        castingLife = owner != null ? owner.LifeVersion : 0;
         firstImpact = onFirstImpact;
     }
 
@@ -69,7 +67,7 @@ public class FireBallEffect : MonoBehaviour
         Vector3 point = surface + normal * ContactOffset;
         var onImpact = firstImpact;
         firstImpact = null;
-        if (bouncesRemaining > 0 && caster != null && caster.Hp > 0f && caster.LifeVersion == castingLife &&
+        if (bouncesRemaining > 0 && caster != null && caster.Hp > 0f &&
             explosion is ExplosionDestroyed blast && normal.sqrMagnitude > 0.5f &&
             Vector3.Dot(incomingVelocity, normal) < -0.01f)
         {

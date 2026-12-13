@@ -34,10 +34,10 @@ public sealed class ExpeditionFinale : MonoBehaviour
         current.BuildCrystal();
     }
 
-    internal static bool TryBreak(PlayerStats caster, int life, Vector3 point, float radius)
+    internal static bool TryBreak(PlayerStats caster, Vector3 point, float radius)
     {
         if (current == null || Won || Time.timeScale <= 0f || caster == null ||
-            caster != PlayerStats.MainPlayerStats || !caster.CanReceiveMiningRewards(life)) return false;
+            !caster.CanReceiveMiningRewards) return false;
 
         Vector3 center = current.transform.position;
         Vector3 delta = point - center;
@@ -67,7 +67,22 @@ public sealed class ExpeditionFinale : MonoBehaviour
         won = true;
         shatteredAt = Time.unscaledTime;
         GetComponent<SphereCollider>().enabled = false;
-        if (hint != null) hint.SetActive(false);
+        PrepareResults(player);
+        result = FinaleView.Victory(Mathf.FloorToInt(elapsed), player.TotalBlocksMined);
+        result.SetActive(false);
+    }
+
+    internal static void ShowDefeat(PlayerStats player)
+    {
+        if (Won) return;
+        PrepareResults(player);
+        int seconds = current != null ? Mathf.FloorToInt(current.elapsed) : 0;
+        FinaleView.Defeat(seconds, player.TotalBlocksMined, player.DestructionLevel, player.SumCoins);
+    }
+
+    private static void PrepareResults(PlayerStats player)
+    {
+        if (current != null && current.hint != null) current.hint.SetActive(false);
         foreach (var pause in FindObjectsByType<PauseMenuController>(FindObjectsSortMode.None))
             pause.enabled = false;
         if (player.TryGetComponent<PlayerWandInput>(out var input)) input.enabled = false;
@@ -75,15 +90,16 @@ public sealed class ExpeditionFinale : MonoBehaviour
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-        result = FinaleView.Victory(Mathf.FloorToInt(elapsed), player.TotalBlocksMined);
-        result.SetActive(false);
     }
 
     private void Update()
     {
         if (!won)
         {
-            if (ChunkSpawner.Main != null && ChunkSpawner.Main.IsWorldReady) elapsed += Time.deltaTime;
+            // Stop the clock at the lethal hit, before the death animation plays.
+            if (ChunkSpawner.Main != null && ChunkSpawner.Main.IsWorldReady &&
+                PlayerStats.MainPlayerStats != null && PlayerStats.MainPlayerStats.Hp > 0f)
+                elapsed += Time.deltaTime;
             if (hint != null && hint.activeSelf && Time.time >= hideHintAt) hint.SetActive(false);
             crystal.localPosition = Vector3.up * (0.13f * Mathf.Sin(Time.time * 2f));
             crystal.localRotation = Quaternion.Euler(0, Time.time * 32f, 0);

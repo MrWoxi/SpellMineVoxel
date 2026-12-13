@@ -32,7 +32,6 @@ public class PlayerController : MonoBehaviour
     private bool jumpPressed;
     private bool jumpHeld;
     private bool jumpReleased;
-    private bool blockJumpUntilRelease;
     private float flightHoldRemaining;
 
     private bool invertY;
@@ -71,6 +70,7 @@ public class PlayerController : MonoBehaviour
     }
 
     private void OnEnable() => inputActions.Enable();
+    private void OnDestroy() => inputActions?.Dispose();
     private void OnDisable()
     {
         inputActions.Disable();
@@ -85,16 +85,9 @@ public class PlayerController : MonoBehaviour
         moveInput = inputActions.Player.Move.ReadValue<Vector2>();
         lookInput = inputActions.Player.Look.ReadValue<Vector2>();
         InputAction jump = inputActions.Player.Jump;
-        if (blockJumpUntilRelease)
-        {
-            blockJumpUntilRelease = jump.IsPressed();
-        }
-        else
-        {
-            jumpPressed |= jump.WasPressedThisFrame();
-            jumpReleased |= jump.WasReleasedThisFrame();
-            jumpHeld = jump.IsPressed();
-        }
+        jumpPressed |= jump.WasPressedThisFrame();
+        jumpReleased |= jump.WasReleasedThisFrame();
+        jumpHeld = jump.IsPressed();
 
         // Вертикальный поворот камеры (тангаж) выполняем здесь, используя отдельную переменную
         currentPitch -= lookInput.y * mouseSensitivity * (invertY ? -1f : 1f);
@@ -181,26 +174,6 @@ public class PlayerController : MonoBehaviour
         }
 
         return false;
-    }
-
-    internal void ResetForRespawn(Vector3 position, Quaternion rotation)
-    {
-        blockJumpUntilRelease = inputActions.Player.Jump.IsPressed();
-        ClearJumpInput();
-        moveInput = Vector2.zero;
-        lookInput = Vector2.zero;
-
-        rb.position = position;
-        rb.rotation = rotation;
-        transform.SetPositionAndRotation(position, rotation);
-        if (!rb.isKinematic)
-        {
-            rb.linearVelocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
-        }
-
-        currentPitch = 0f;
-        SetCombatCameraOffset(Vector3.zero, Quaternion.identity);
     }
 
     internal void SetCombatCameraOffset(Vector3 offset, Quaternion rotation)
