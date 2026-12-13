@@ -217,14 +217,6 @@ namespace SpellMineVoxel.Enemies.Navigation
             return true;
         }
 
-        public void CopyPath(List<Vector3> destination)
-        {
-            destination.Clear();
-            if (Status != PathStatus.Complete) return;
-            for (Node n = end; n != null; n = n.Parent) destination.Add(n.Position);
-            destination.Reverse();
-        }
-
         public void CopyRoute(List<NavigationWaypoint> destination)
         {
             destination.Clear();

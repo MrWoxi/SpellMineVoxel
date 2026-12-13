@@ -182,12 +182,6 @@ public partial class PlayerStats : MonoBehaviour
         set { if (IsNonNegative(value)) manaRegenPerSecond = value; }
     }
 
-    public float ManaRegenDelay
-    {
-        get => manaRegenDelay;
-        set { if (IsNonNegative(value)) manaRegenDelay = value; }
-    }
-
     public float FlightSpeed
     {
         get => flightSpeed;
@@ -207,12 +201,6 @@ public partial class PlayerStats : MonoBehaviour
             currentFlightStamina = Mathf.Min(currentFlightStamina, maxFlightStamina);
             FlightStaminaUpdate?.Invoke(currentFlightStamina, maxFlightStamina);
         }
-    }
-
-    public float FlightStaminaDrainPerSecond
-    {
-        get => flightStaminaDrainPerSecond;
-        set { if (IsPositive(value)) flightStaminaDrainPerSecond = value; }
     }
 
     public float FlightStaminaRegenPerSecond

@@ -15,7 +15,6 @@ namespace SpellMineVoxel.Enemies.Navigation
         private Vector3 sampledFeet;
         private Vector3 sampledDestination;
         public PhysicsNavigationWorld World { get; private set; }
-        public int PendingRequests => pending.Count;
         public void Initialize(int mask) => World = new PhysicsNavigationWorld(mask);
 
         public Vector3 GetPursuitDestination(PlayerCombatTarget target)

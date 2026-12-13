@@ -1,13 +1,9 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Events;
-using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
@@ -20,20 +16,8 @@ public static class SpellVoxUIBuilder
     private const string LoadingPath = "Assets/Game/Scenes/Loading.unity";
     private const string GamePath = "Assets/Game/Scenes/SampleScene.unity";
     private const string FontPath = "Assets/Game/UI/Fonts/SpellVoxDynamic.asset";
-    private const string MenuBackgroundPath = "Assets/Game/UI/Art/SpellVox_Menu_Background.png";
-
-    private static readonly Color Ink = Hex("0B0909");
-    private static readonly Color DeepInk = Hex("090607");
-    private static readonly Color Panel = Hex("151214", 0.97f);
-    private static readonly Color Gold = Hex("D7B56D");
-    private static readonly Color GoldMuted = Hex("9A7847");
-    private static readonly Color Paper = Hex("F1E7D2");
-    private static readonly Color Muted = Hex("A79B8D");
-    private static readonly Color Danger = Hex("C87867");
 
     private static TMP_FontAsset font;
-    private static Sprite uiSprite;
-    private static Sprite menuBackground;
 
     [MenuItem("Tools/SpellVox/Rebuild Loading and Pause UI")]
     public static void BuildAll()
@@ -44,112 +28,7 @@ public static class SpellVoxUIBuilder
         ConfigureBuildSettings();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("SpellVox UI build complete: Menu, Loading and Pause UI are ready.");
-    }
-
-    public static void CapturePreviews()
-    {
-        PrepareAssets();
-        CaptureScene(MenuPath, "/tmp/SpellVox_Menu.png", null);
-        CaptureScene(MenuPath, "/tmp/SpellVox_Settings.png", "Settings Panel");
-        CaptureScene(LoadingPath, "/tmp/SpellVox_Loading.png", null);
-        CaptureScene(GamePath, "/tmp/SpellVox_Pause.png", "Pause Panel");
-        Debug.Log("SpellVox previews captured to /tmp.");
-    }
-
-    public static void BuildMacPreview()
-    {
-        const string outputDirectory = "/tmp/SpellVoxPreview";
-        const string outputPath = outputDirectory + "/SpellVox.app";
-        Directory.CreateDirectory(outputDirectory);
-
-        var enabledScenes = new List<string>();
-        foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
-        {
-            if (scene.enabled)
-                enabledScenes.Add(scene.path);
-        }
-
-        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-        {
-            scenes = enabledScenes.ToArray(),
-            locationPathName = outputPath,
-            target = BuildTarget.StandaloneOSX,
-            options = BuildOptions.Development
-        });
-
-        if (report.summary.result != BuildResult.Succeeded)
-            throw new InvalidOperationException($"SpellVox preview build failed: {report.summary.result}");
-
-        Debug.Log($"SpellVox macOS preview built: {outputPath}");
-    }
-
-    private static void CaptureScene(string scenePath, string outputPath, string panelToActivate)
-    {
-        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-        if (!string.IsNullOrEmpty(panelToActivate))
-        {
-            if (panelToActivate.Contains("Settings"))
-            {
-                GameObject mainActions = FindSceneObject("Main Actions");
-                GameObject pausePanel = FindSceneObject("Pause Panel");
-                if (mainActions != null)
-                    mainActions.SetActive(false);
-                if (pausePanel != null)
-                    pausePanel.SetActive(false);
-            }
-
-            GameObject panel = FindSceneObject(panelToActivate);
-            if (panel != null)
-                panel.SetActive(true);
-        }
-
-        Camera camera = UnityEngine.Object.FindAnyObjectByType<Camera>();
-        bool temporaryCamera = camera == null;
-        if (temporaryCamera)
-        {
-            GameObject cameraObject = new("Preview Camera", typeof(Camera));
-            camera = cameraObject.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = DeepInk;
-        }
-
-        const int width = 1440;
-        const int height = 810;
-        RenderTexture target = new(width, height, 24, RenderTextureFormat.ARGB32);
-        camera.targetTexture = target;
-
-        Canvas[] canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        var originalModes = new List<(Canvas canvas, RenderMode mode, Camera worldCamera)>();
-        foreach (Canvas canvas in canvases)
-        {
-            originalModes.Add((canvas, canvas.renderMode, canvas.worldCamera));
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = camera;
-            canvas.planeDistance = 1f;
-        }
-
-        Canvas.ForceUpdateCanvases();
-        camera.Render();
-        RenderTexture previous = RenderTexture.active;
-        RenderTexture.active = target;
-        Texture2D image = new(width, height, TextureFormat.RGB24, false);
-        image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-        image.Apply();
-        File.WriteAllBytes(outputPath, image.EncodeToPNG());
-        RenderTexture.active = previous;
-
-        foreach (var state in originalModes)
-        {
-            state.canvas.renderMode = state.mode;
-            state.canvas.worldCamera = state.worldCamera;
-        }
-
-        camera.targetTexture = null;
-        UnityEngine.Object.DestroyImmediate(image);
-        UnityEngine.Object.DestroyImmediate(target);
-        if (temporaryCamera)
-            UnityEngine.Object.DestroyImmediate(camera.gameObject);
+        Debug.Log("SpellVox Loading and Pause UI rebuilt.");
     }
 
     private static void PrepareAssets()
@@ -184,94 +63,6 @@ public static class SpellVoxUIBuilder
             EditorUtility.SetDirty(font);
             AssetDatabase.SaveAssets();
         }
-
-        uiSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
-
-        AssetDatabase.ImportAsset(MenuBackgroundPath, ImportAssetOptions.ForceSynchronousImport);
-        if (AssetImporter.GetAtPath(MenuBackgroundPath) is TextureImporter backgroundImporter)
-        {
-            bool needsImport = backgroundImporter.textureType != TextureImporterType.Sprite ||
-                               backgroundImporter.spriteImportMode != SpriteImportMode.Single ||
-                               backgroundImporter.mipmapEnabled;
-            if (needsImport)
-            {
-                backgroundImporter.textureType = TextureImporterType.Sprite;
-                backgroundImporter.spriteImportMode = SpriteImportMode.Single;
-                backgroundImporter.mipmapEnabled = false;
-                backgroundImporter.textureCompression = TextureImporterCompression.CompressedHQ;
-                backgroundImporter.SaveAndReimport();
-            }
-        }
-        menuBackground = AssetDatabase.LoadAssetAtPath<Sprite>(MenuBackgroundPath);
-    }
-
-    private static void BuildMenuScene()
-    {
-        Scene scene = EditorSceneManager.OpenScene(MenuPath, OpenSceneMode.Single);
-        DeleteNamed("SpellVox UI");
-        DeleteNamed("EventSystem");
-
-        Camera camera = UnityEngine.Object.FindAnyObjectByType<Camera>();
-        if (camera != null)
-        {
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = DeepInk;
-        }
-
-        GameObject canvasObject = CreateCanvas("SpellVox UI", 0);
-        RectTransform canvas = canvasObject.GetComponent<RectTransform>();
-        CreateBackdrop(canvas);
-        CreateEventSystem();
-
-        GameObject controllerObject = new("Main Menu Controller");
-        controllerObject.transform.SetParent(canvas, false);
-        MainMenuController controller = controllerObject.AddComponent<MainMenuController>();
-
-        GameObject brand = CreateUIObject("Brand", canvas);
-        SetRect(brand.GetComponent<RectTransform>(), new Vector2(0.055f, 0.56f), new Vector2(0.46f, 0.89f), Vector2.zero, Vector2.zero);
-        CreateText("Eyebrow", brand.transform, "МАГИЯ ИЗ ОСКОЛКОВ", 16, FontStyles.Bold, Gold, TextAlignmentOptions.Left,
-            new Vector2(0f, 0.84f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero).characterSpacing = 5f;
-        TMP_Text title = CreateText("Title", brand.transform, "SPELLVOX", 92, FontStyles.Bold, Paper, TextAlignmentOptions.Left,
-            new Vector2(0f, 0.34f), new Vector2(1f, 0.86f), Vector2.zero, Vector2.zero);
-        title.characterSpacing = 1.5f;
-        CreateImage("Title Rule", brand.transform, GoldMuted, new Vector2(0f, 0.32f), new Vector2(0.72f, 0.327f)).raycastTarget = false;
-        CreateText("Subtitle", brand.transform, "ARCANE  /  VOXEL  /  ROGUELIKE", 14, FontStyles.Bold, Muted, TextAlignmentOptions.TopLeft,
-            new Vector2(0f, 0.12f), new Vector2(0.78f, 0.27f), Vector2.zero, Vector2.zero).characterSpacing = 3f;
-
-        GameObject mainPanel = CreateUIObject("Main Actions", canvas);
-        SetRect(mainPanel.GetComponent<RectTransform>(), new Vector2(0.055f, 0.20f), new Vector2(0.39f, 0.55f), Vector2.zero, Vector2.zero);
-        mainPanel.AddComponent<CanvasGroup>();
-        mainPanel.AddComponent<UIFadeIn>();
-
-        VerticalLayoutGroup layout = mainPanel.AddComponent<VerticalLayoutGroup>();
-        layout.spacing = 12f;
-        layout.childAlignment = TextAnchor.MiddleCenter;
-        layout.childControlHeight = false;
-        layout.childControlWidth = true;
-        layout.childForceExpandHeight = false;
-        layout.padding = new RectOffset(0, 0, 8, 0);
-
-        CreateText("Section", mainPanel.transform, "ГЛАВНОЕ МЕНЮ", 13, FontStyles.Bold, Muted, TextAlignmentOptions.Left,
-            Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(0, 30)).gameObject.AddComponent<LayoutElement>().preferredHeight = 30;
-
-        Button start = CreateMenuButton("Start", mainPanel.transform, "НАЧАТЬ ИГРУ", true);
-        Button settings = CreateMenuButton("Settings", mainPanel.transform, "НАСТРОЙКИ", false);
-        Button quit = CreateMenuButton("Quit", mainPanel.transform, "ВЫХОД", false, true);
-        UnityEventTools.AddPersistentListener(start.onClick, controller.StartGame);
-        UnityEventTools.AddPersistentListener(settings.onClick, controller.OpenSettings);
-        UnityEventTools.AddPersistentListener(quit.onClick, controller.QuitGame);
-
-        GameObject settingsPanel = SpellVoxSettingsUI.Create(canvas, "Settings Panel");
-        settingsPanel.SetActive(false);
-
-        SetObjectReference(controller, "mainPanel", mainPanel);
-        SetObjectReference(controller, "settingsPanel", settingsPanel);
-
-        CreateText("Version", canvas, "PRE-ALPHA  /  SPRINT 01", 12, FontStyles.Normal, Hex("817365"), TextAlignmentOptions.BottomLeft,
-            new Vector2(0.055f, 0.035f), new Vector2(0.45f, 0.09f), Vector2.zero, Vector2.zero).characterSpacing = 2f;
-
-        EditorSceneManager.MarkSceneDirty(scene);
-        EditorSceneManager.SaveScene(scene);
     }
 
     public static void BuildLoadingScene()
@@ -477,42 +268,6 @@ public static class SpellVoxUIBuilder
         return SpellVoxSettingsUI.MenuTextButton(pauseFont, rect, caption, 41, .70f);
     }
 
-    private static void CreateBackdrop(RectTransform canvas)
-    {
-        Image background = CreateImage("Background", canvas, DeepInk, Vector2.zero, Vector2.one);
-        background.sprite = menuBackground;
-        background.color = menuBackground == null ? DeepInk : Color.white;
-        background.preserveAspect = false;
-        background.raycastTarget = false;
-
-        CreateImage("Left Veil", canvas, Hex("090607", 0.24f), Vector2.zero, new Vector2(0.49f, 1f)).raycastTarget = false;
-        CreateImage("Bottom Shade", canvas, Hex("090607", 0.34f), Vector2.zero, new Vector2(1f, 0.19f)).raycastTarget = false;
-        CreateImage("Top Rule", canvas, Hex("D7B56D", 0.28f), new Vector2(0.055f, 0.93f), new Vector2(0.45f, 0.932f)).raycastTarget = false;
-    }
-
-    private static Button CreateMenuButton(string name, Transform parent, string label, bool primary, bool danger = false)
-    {
-        GameObject go = CreateUIObject(name, parent);
-        LayoutElement element = go.AddComponent<LayoutElement>();
-        element.preferredHeight = 64f;
-        Image image = go.AddComponent<Image>();
-        image.sprite = uiSprite;
-        image.type = Image.Type.Sliced;
-        image.color = primary ? Hex("1D1A16", 0.98f) : Hex("121315", 0.96f);
-        Button button = go.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.colors = ButtonColors(primary, danger);
-        go.AddComponent<UIButtonMotion>();
-        Image rail = CreateImage("Gold Rail", go.transform, danger ? Danger : Gold, Vector2.zero, new Vector2(0.008f, 1f));
-        rail.raycastTarget = false;
-        CreateImage("Bottom Edge", go.transform, Hex("D7B56D", 0.17f), Vector2.zero, new Vector2(1f, 0.025f)).raycastTarget = false;
-        TMP_Text text = CreateText("Label", go.transform, label, 17, FontStyles.Bold,
-            danger ? Danger : Gold, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
-        text.characterSpacing = 4f;
-        text.raycastTarget = false;
-        return button;
-    }
-
     private static GameObject CreateCanvas(string name, int sortingOrder)
     {
         GameObject go = new(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -577,33 +332,6 @@ public static class SpellVoxUIBuilder
         rect.localScale = Vector3.one;
     }
 
-    private static ColorBlock ButtonColors(bool primary, bool danger)
-    {
-        Color baseColor = primary ? Hex("1D1A16") : danger ? Hex("211516") : Hex("121315");
-        ColorBlock colors = ColorBlock.defaultColorBlock;
-        colors.normalColor = baseColor;
-        colors.highlightedColor = primary ? Hex("3A3022") : danger ? Hex("3A2220") : Hex("2D2822");
-        colors.pressedColor = primary ? Hex("241E17") : danger ? Hex("1B1112") : Hex("0D0E10");
-        colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = Hex("211D1A", 0.5f);
-        colors.colorMultiplier = 1f;
-        colors.fadeDuration = 0.1f;
-        return colors;
-    }
-
-    private static ColorBlock FilledGoldButtonColors()
-    {
-        ColorBlock colors = ColorBlock.defaultColorBlock;
-        colors.normalColor = Gold;
-        colors.highlightedColor = Hex("E7CC91");
-        colors.pressedColor = GoldMuted;
-        colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = Hex("6B5937", 0.5f);
-        colors.colorMultiplier = 1f;
-        colors.fadeDuration = 0.1f;
-        return colors;
-    }
-
     private static void SetObjectReference(UnityEngine.Object target, string propertyName, UnityEngine.Object value)
     {
         SerializedObject serialized = new(target);
@@ -628,20 +356,6 @@ public static class SpellVoxUIBuilder
         GameObject existing = GameObject.Find(name);
         if (existing != null)
             UnityEngine.Object.DestroyImmediate(existing);
-    }
-
-    private static GameObject FindSceneObject(string name)
-    {
-        foreach (GameObject root in SceneManager.GetActiveScene().GetRootGameObjects())
-        {
-            Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
-            foreach (Transform child in transforms)
-            {
-                if (child.name == name)
-                    return child.gameObject;
-            }
-        }
-        return null;
     }
 
     private static void EnsureFolder(string path)

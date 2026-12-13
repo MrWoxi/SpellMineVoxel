@@ -10,21 +10,7 @@ public class ChunkData
     public Vector3Int ChunkPosition;
     public int ActiveBlockCount = -1;
     public BlockType[] Blocks = null;
-    private bool[] standBlocks;
     internal int SolidFaces { get; private set; }
-
-    public bool[] IsStandBlocks
-    {
-        get
-        {
-            if (standBlocks != null) return standBlocks;
-            standBlocks = new bool[CountBloks];
-            if (Blocks == null) return standBlocks;
-            for (int i = 0; i < CountBloks; i++) standBlocks[i] = Blocks[i] != BlockType.Air;
-            return standBlocks;
-        }
-        set => standBlocks = value;
-    }
 
     public ChunkData() { }
 
@@ -71,5 +57,4 @@ public class ChunkData
         if (face < 4) return Index.GetIndex(u, boundary, v);
         return Index.GetIndex(u, v, boundary);
     }
-
 }
