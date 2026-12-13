@@ -5,7 +5,8 @@ using UnityEditor.AssetImporters;
 using UnityEngine;
 using static BlockAtlasLayout;
 
-[ScriptedImporter(5, "blocktextures")]
+// Build the array before ShaderGraphImporter (-902) resolves BlockShader's default texture.
+[ScriptedImporter(6, "blocktextures", -903)]
 public sealed class BlockTexturesImporter : ScriptedImporter
 {
     [Serializable]
