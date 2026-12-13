@@ -47,6 +47,7 @@ public partial class PlayerStats : MonoBehaviour
 
     private double manaRegenResumesAt;
     private readonly Dictionary<BlockType, int> blockCounts = new Dictionary<BlockType, int>();
+    private readonly List<PlayerGrave> graves = new();
     internal int LifeVersion { get; private set; }
 
     public int GetBlockCount(BlockType type) => blockCounts.TryGetValue(type, out int count) ? count : 0;
@@ -133,7 +134,7 @@ public partial class PlayerStats : MonoBehaviour
 
             bool died = currentHp > 0f && nextHp == 0f;
             currentHp = nextHp;
-            if (died) LoseCarriedOreAndCoins();
+            if (died) DropCarriedOreAndCoins();
             HpUpdate?.Invoke(currentHp, maxHp);
             if (died) IsDied?.Invoke();
         }
@@ -313,22 +314,64 @@ public partial class PlayerStats : MonoBehaviour
 
     private void OnDestroy()
     {
+        foreach (var grave in graves)
+            if (grave != null) Destroy(grave.gameObject);
         if (MainPlayerStats != this) return;
 
         MainPlayerStats = null;
         PlayerTransform = null;
     }
 
-    private void LoseCarriedOreAndCoins()
+    private void DropCarriedOreAndCoins()
     {
         LifeVersion++;
-        bool oreChanged = false;
+        var ores = new Dictionary<BlockType, int>();
         foreach (BlockType type in Workshop.OreTypes)
-            oreChanged |= blockCounts.Remove(type);
-        bool coinsChanged = sumCoins != 0;
+            if (blockCounts.Remove(type, out int count) && count > 0)
+                ores.Add(type, count);
+        int coins = sumCoins;
         sumCoins = 0;
-        if (oreChanged) BlockCountsChanged?.Invoke();
-        if (coinsChanged) CountCoinsUpdate?.Invoke(sumCoins);
+        if (ores.Count > 0 || coins > 0)
+            graves.Add(PlayerGrave.Create(transform.position, transform.rotation, ores, coins));
+        if (ores.Count > 0) BlockCountsChanged?.Invoke();
+        if (coins != 0) CountCoinsUpdate?.Invoke(sumCoins);
+    }
+
+    internal PlayerGrave NearestGrave()
+    {
+        if (!isActiveAndEnabled || currentHp <= 0f || Time.timeScale <= 0f) return null;
+        PlayerGrave nearest = null;
+        float best = 3f * 3f;
+        Vector3 origin = transform.position;
+        foreach (var grave in graves)
+        {
+            if (grave == null || !grave.isActiveAndEnabled) continue;
+            Vector3 center = grave.transform.position + Vector3.up * 0.6f;
+            float distance = (center - origin).sqrMagnitude;
+            if (distance > best || Physics.Linecast(origin, center, 1, QueryTriggerInteraction.Ignore)) continue;
+            nearest = grave;
+            best = distance;
+        }
+        return nearest;
+    }
+
+    public bool TryRecoverGrave()
+    {
+        var grave = NearestGrave();
+        if (grave == null || sumCoins > int.MaxValue - grave.Coins) return false;
+        foreach (var entry in grave.Ores)
+            if (GetBlockCount(entry.Key) > int.MaxValue - entry.Value) return false;
+
+        // Consume the grave before notifying listeners. Recovery must not reroll mining bonuses.
+        graves.Remove(grave);
+        grave.gameObject.SetActive(false);
+        Destroy(grave.gameObject);
+        foreach (var entry in grave.Ores)
+            blockCounts[entry.Key] = GetBlockCount(entry.Key) + entry.Value;
+        sumCoins += grave.Coins;
+        if (grave.Ores.Count > 0) BlockCountsChanged?.Invoke();
+        if (grave.Coins > 0) CountCoinsUpdate?.Invoke(sumCoins);
+        return true;
     }
 
     internal bool CanReceiveMiningRewards(int lifeVersion) =>

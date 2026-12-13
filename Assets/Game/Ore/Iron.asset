@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: Iron
   m_EditorClassIdentifier: Assembly-CSharp::Ore
   BlockType: 11
-  SellSize: 32
+  SellSize: 16
   MinHeight: -100
   ExtendsToDepth: 1
   MaxHeight: -10
-  MinRadius: 20
-  MaxRadius: 40
+  MinRadius: 5
+  MaxRadius: 10
   Chance: 50
-  PlotnostiOre: 0.35
+  PlotnostiOre: 0.365
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

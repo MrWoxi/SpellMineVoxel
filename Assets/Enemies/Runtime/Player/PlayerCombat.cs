@@ -8,6 +8,8 @@ namespace SpellMineVoxel.Enemies
         private const float RespawnProtectionSeconds = 3f;
         private const float RespawnFadeSeconds = 0.3f;
         private const float RecoilSeconds = 0.28f;
+        private const float ShakeSeconds = 0.24f;
+        private const float ShakeBeyondRadius = 10f;
         private const float HurtSoundInterval = 0.1f;
 
         [SerializeField] private Camera playerCamera;
@@ -32,6 +34,8 @@ namespace SpellMineVoxel.Enemies
         private float hitSide = 1f;
         private double lastHurtSoundAt = double.NegativeInfinity;
         private double hurtStartedAt = double.NegativeInfinity;
+        private double shakeStartedAt = double.NegativeInfinity;
+        private float shakeStrength;
         private double deathStartedAt;
         private double respawnedAt = double.NegativeInfinity;
         private double protectedUntil;
@@ -80,6 +84,7 @@ namespace SpellMineVoxel.Enemies
             hud ??= new PlayerHealthHud();
             hud.Show(stats.Hp, stats.MaxHp);
             target.HitReceived += ApplyHit;
+            target.BlastNearby += OnBlast;
             stats.HpUpdate += hud.SetHealth;
             stats.IsDied += QueueRespawn;
             if (stats.Hp <= 0f) QueueRespawn();
@@ -88,7 +93,10 @@ namespace SpellMineVoxel.Enemies
         private void Unbind()
         {
             if (!ReferenceEquals(target, null))
+            {
                 target.HitReceived -= ApplyHit;
+                target.BlastNearby -= OnBlast;
+            }
             if (!ReferenceEquals(stats, null) && hud != null)
             {
                 stats.HpUpdate -= hud.SetHealth;
@@ -96,6 +104,26 @@ namespace SpellMineVoxel.Enemies
             }
             hud?.Hide();
         }
+
+        private void OnBlast(Vector3 point, float radius)
+        {
+            if (IsDying || Time.timeScale <= 0f || !float.IsFinite(radius) || radius <= 0f) return;
+            double now = Time.timeAsDouble;
+            if (now - hurtStartedAt < RecoilSeconds) return;
+
+            float distance = Vector3.Distance(target.AimPoint, point);
+            float range = radius + ShakeBeyondRadius;
+            if (!float.IsFinite(distance) || distance >= range) return;
+
+            // Ricochets and split projectiles keep only the strongest remaining impulse.
+            float strength = 1f - distance / range;
+            if (strength <= shakeStrength * (1f - ShakeProgress(now))) return;
+            shakeStrength = strength;
+            shakeStartedAt = now;
+        }
+
+        private float ShakeProgress(double now) =>
+            Mathf.Clamp01((float)(now - shakeStartedAt) / ShakeSeconds);
 
         private void ApplyHit(DamageInfo hit)
         {
@@ -108,6 +136,8 @@ namespace SpellMineVoxel.Enemies
             stats.Hp -= hit.Amount;
             if (stats.Hp <= 0f || IsDying) return;
 
+            // A damaging blast already has stronger recoil. Do not play both effects.
+            shakeStartedAt = double.NegativeInfinity;
             hurtStartedAt = Time.timeAsDouble;
             double now = Time.unscaledTimeAsDouble;
             if (now - lastHurtSoundAt >= HurtSoundInterval)
@@ -122,7 +152,7 @@ namespace SpellMineVoxel.Enemies
             if (IsDying) return;
             IsDying = true;
             deathStartedAt = Time.unscaledTimeAsDouble;
-            hurtStartedAt = double.NegativeInfinity;
+            hurtStartedAt = shakeStartedAt = double.NegativeInfinity;
             wandInput?.SetDeathLocked(true);
             if (body != null)
             {
@@ -162,11 +192,28 @@ namespace SpellMineVoxel.Enemies
                 SetCameraOffset(new Vector3(-0.035f * hitSide, -0.025f, -0.075f) * eased,
                     Quaternion.Euler(-4f * eased, 0f, 5f * hitSide * eased));
             }
-            else RestoreCamera();
+            else UpdateBlastCamera();
 
             float fade = Mathf.SmoothStep(1f, 0f, (float)(now - respawnedAt) / RespawnFadeSeconds);
             hud.SetScreenFeedback(recoil * 0.85f, fade);
             hud.UpdateFeedback(Time.timeAsDouble < protectedUntil);
+        }
+
+        private void UpdateBlastCamera()
+        {
+            float progress = ShakeProgress(Time.timeAsDouble);
+            if (progress >= 1f)
+            {
+                RestoreCamera();
+                return;
+            }
+
+            float amplitude = shakeStrength * (1f - progress);
+            float phase = progress * 2f * Mathf.PI;
+            float vertical = amplitude * Mathf.Cos(phase * 2.5f);
+            float lateral = amplitude * Mathf.Sin(phase * 2f);
+            SetCameraOffset(new Vector3(0.012f * lateral, 0.018f * vertical, 0f),
+                Quaternion.Euler(-1.25f * vertical, 0f, 0.8f * lateral));
         }
 
         private void Respawn(double now)
@@ -252,7 +299,7 @@ namespace SpellMineVoxel.Enemies
         private void CancelFeedback()
         {
             IsDying = false;
-            hurtStartedAt = respawnedAt = double.NegativeInfinity;
+            hurtStartedAt = shakeStartedAt = respawnedAt = double.NegativeInfinity;
             RestoreCamera();
             ReleaseBody();
             if (sound != null) sound.Stop();

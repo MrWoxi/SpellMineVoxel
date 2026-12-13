@@ -11,6 +11,7 @@ namespace SpellMineVoxel.Enemies
         public int HitCount { get; private set; }
         public float LastHitTime { get; private set; } = -100;
         public event Action<DamageInfo> HitReceived;
+        internal event Action<Vector3, float> BlastNearby;
         public bool CanBeAttacked => isActiveAndEnabled && (stats == null || stats.Hp > 0f);
         public Vector3 AimPoint => body != null ? body.bounds.center : transform.position;
         public Vector3 Feet => body != null
@@ -44,6 +45,11 @@ namespace SpellMineVoxel.Enemies
 
         internal void TakeSelfDamage(float amount, Vector3 point) =>
             ReceiveHit(new DamageInfo(amount, Faction.Player, point));
+
+        internal void NotifyBlast(Vector3 point, float radius)
+        {
+            if (CanBeAttacked) BlastNearby?.Invoke(point, radius);
+        }
 
         private void ReceiveHit(DamageInfo damage)
         {

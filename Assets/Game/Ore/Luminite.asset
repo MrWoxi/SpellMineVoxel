@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: Luminite
   m_EditorClassIdentifier: Assembly-CSharp::Ore
   BlockType: 19
-  SellSize: 16
+  SellSize: 8
   MinHeight: -100
+  ExtendsToDepth: 0
   MaxHeight: -85
   MinRadius: 1
   MaxRadius: 3
   Chance: 3
-  PlotnostiOre: 0.10
+  PlotnostiOre: 0.25
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

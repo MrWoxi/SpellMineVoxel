@@ -18,9 +18,9 @@ MonoBehaviour:
   ExtendsToDepth: 1
   MaxHeight: 0
   MinRadius: 3
-  MaxRadius: 8
+  MaxRadius: 10
   Chance: 60
-  PlotnostiOre: 0.45
+  PlotnostiOre: 0.27
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

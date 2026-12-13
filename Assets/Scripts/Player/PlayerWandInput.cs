@@ -47,15 +47,16 @@ public class PlayerWandInput : MonoBehaviour
     private void Update()
     {
         bool nearby = IsAlive && workshop != null && workshop.CanInteract(stats);
+        bool graveNearby = IsAlive && !menuOpen && stats.NearestGrave() != null;
         if (menuOpen && !nearby)
             CloseWorkshop();
         else if (menuOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             ConsumeWorkshopEscape();
 
-        if (nearby && menu == null)
+        if ((nearby || graveNearby) && menu == null)
             menu = WorkshopMenu.Create(stats, workshop, CloseWorkshop);
         if (menu != null)
-            menu.SetHintVisible(nearby && !menuOpen);
+            menu.SetHintVisible((nearby || graveNearby) && !menuOpen, graveNearby);
     }
 
     private void OnDisable()
@@ -100,6 +101,7 @@ public class PlayerWandInput : MonoBehaviour
             return;
         }
 
+        if (stats.TryRecoverGrave()) return;
         if (Time.timeScale <= 0f || workshop == null || !workshop.CanInteract(stats))
             return;
 

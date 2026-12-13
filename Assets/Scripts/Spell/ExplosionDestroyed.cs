@@ -39,7 +39,11 @@ public class ExplosionDestroyed : Explosion
 
         float radius = data.Radius;
         if (!float.IsFinite(radius) || radius <= 0f) return;
-        DamageCaster(point, radius);
+        if (casterTarget != null && caster != null && caster.LifeVersion == castingLife)
+        {
+            casterTarget.NotifyBlast(point, radius);
+            DamageCaster(point, radius);
+        }
         ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
         if (chunks != null) DestroyTerrain(chunks, radius, point);
 
@@ -62,8 +66,7 @@ public class ExplosionDestroyed : Explosion
 
     private void DamageCaster(Vector3 point, float radius)
     {
-        if (casterTarget == null || caster == null || caster.LifeVersion != castingLife || maximumSelfDamage <= 0f)
-            return;
+        if (maximumSelfDamage <= 0f) return;
 
         Vector3 nearest = casterTarget.ClosestBodyPoint(point);
         float distance = Vector3.Distance(nearest, point);

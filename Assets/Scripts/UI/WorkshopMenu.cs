@@ -15,6 +15,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private Action requestClose;
     private RectTransform overlay;
     private GameObject hint;
+    private TextMeshProUGUI hintLabel;
     private bool subscribed;
 
     internal static WorkshopMenu Create(PlayerStats stats, Workshop workshop, Action requestClose)
@@ -39,14 +40,14 @@ internal sealed class WorkshopMenu : MonoBehaviour
         var theme = Resources.Load<WorkshopTheme>("WorkshopTheme");
         var hintPanel = Panel("WorkshopHint", root.transform, new Color32(23, 31, 47, 235));
         hintPanel.anchorMin = hintPanel.anchorMax = new Vector2(0.5f, 0.19f);
-        hintPanel.sizeDelta = new Vector2(205f, 42f);
+        hintPanel.sizeDelta = new Vector2(265f, 42f);
         var label = new GameObject("HintText", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         label.transform.SetParent(hintPanel, false);
         Fill(label.rectTransform);
         label.font = theme.Font;
         label.fontSize = 21;
         label.color = WorkshopCounter.Gold;
-        label.text = "E   Мастерская";
+        menu.hintLabel = label;
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         menu.hint = hintPanel.gameObject;
@@ -81,8 +82,9 @@ internal sealed class WorkshopMenu : MonoBehaviour
 
     private void OnRectTransformDimensionsChange() => counter?.Fit(((RectTransform)transform).rect.size);
 
-    internal void SetHintVisible(bool visible)
+    internal void SetHintVisible(bool visible, bool graveNearby = false)
     {
+        if (visible) hintLabel.text = graveNearby ? "E   Забрать добычу" : "E   Мастерская";
         if (hint != null && hint.activeSelf != visible)
             hint.SetActive(visible);
     }

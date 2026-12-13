@@ -15,11 +15,12 @@ MonoBehaviour:
   BlockType: 15
   SellSize: 16
   MinHeight: -100
+  ExtendsToDepth: 0
   MaxHeight: -45
-  MinRadius: 2
-  MaxRadius: 4
+  MinRadius: 3
+  MaxRadius: 5
   Chance: 16
-  PlotnostiOre: 0.25
+  PlotnostiOre: 0.22
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

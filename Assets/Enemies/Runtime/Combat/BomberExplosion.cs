@@ -34,6 +34,7 @@ namespace SpellMineVoxel.Enemies
         {
             if (detonated || owner == null) return;
             detonated = true;
+            if (target != null) target.NotifyBlast(origin, data.Radius);
 
             // Decide damage against intact cover before the crater changes the terrain.
             bool hit = CanReachTarget(target, origin, data.Radius, owner.WorldMask);

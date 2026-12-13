@@ -264,7 +264,22 @@ public static class EnemyPlayChecks
         }
 
         Vector3 center = encounter.Target.AimPoint;
+        var rest = camera.transform.localPosition;
+        var vignette = GameObject.Find("HealthHud/HitVignette").GetComponent<UnityEngine.UI.Image>();
+        Detonate(center + Vector3.right * 20);
+        yield return null;
+        Require(camera.transform.localPosition == rest, "A distant explosion shook the camera");
         Detonate(center + Vector3.right * 5);
+        bool moved = false;
+        until = Time.time + 0.35f;
+        while (Time.time < until)
+        {
+            yield return null;
+            moved |= camera.transform.localPosition != rest;
+            Require(stats.Hp == stats.MaxHp && !vignette.enabled, "Harmless blast showed damage feedback");
+        }
+        Require(moved && camera.transform.localPosition == rest, "Nearby blast must shake and settle");
+        Debug.Log("PASS nearby blast shakes without damage, distant blast ignored, camera restored");
         var cover = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cover.transform.position = center + Vector3.right;
         cover.transform.localScale = new Vector3(0.2f, 2, 2);
@@ -283,7 +298,6 @@ public static class EnemyPlayChecks
         Require(Mathf.Approximately(stats.Hp, stats.MaxHp - 20), "Point-blank damage must apply exactly once");
         until = Time.time + 0.08f;
         while (Time.time < until) yield return null;
-        var vignette = GameObject.Find("HealthHud/HitVignette").GetComponent<UnityEngine.UI.Image>();
         Require(Quaternion.Angle(camera.transform.localRotation, originalRotation) > 0.1f && vignette.enabled,
             "Missing first-person hit reaction");
         until = Time.time + 0.6f;
@@ -331,6 +345,15 @@ public static class EnemyPlayChecks
     private static IEnumerator CheckBomberTerrain(EnemyEncounter encounter, PlayerStats stats)
     {
         var world = new GameObject("Blast chunks").AddComponent<ChunkManager>();
+        // The current ChunkManager refreshes edited chunks and their neighbours through ChunkSpawner.
+        var spawner = world.gameObject.AddComponent<ChunkSpawner>();
+        spawner.enabled = false;
+        var spawnerSettings = new SerializedObject(spawner);
+        spawnerSettings.FindProperty("chunkManager").objectReferenceValue = world;
+        spawnerSettings.ApplyModifiedPropertiesWithoutUndo();
+        var worldSettings = new SerializedObject(world);
+        worldSettings.FindProperty("chunkSpawner").objectReferenceValue = spawner;
+        worldSettings.ApplyModifiedPropertiesWithoutUndo();
         ChunkRendererAsync Chunk(int x, params int[] localX)
         {
             var root = new GameObject("Blast chunk " + x);
@@ -680,6 +703,8 @@ public static class EnemyPlayChecks
         Require(stats.Hp == 0 && stats.SumCoins == 0 && stats.GetBlockCount(BlockType.Copper) == 0 &&
             stats.GetBlockCount(BlockType.Gold) == 0 && stats.GetBlockCount(BlockType.Stone) == 1,
             "Death must clear ores and coins and preserve common materials");
+        var grave = Object.FindAnyObjectByType<PlayerGrave>();
+        Require(grave != null && !stats.TryRecoverGrave(), "Missing grave or pickup while dead");
         until = Time.time + 0.6f;
         while (Time.time < until) yield return null;
         var fade = GameObject.Find("HealthHud/DeathFade").GetComponent<UnityEngine.UI.Image>();
@@ -703,5 +728,16 @@ public static class EnemyPlayChecks
         oldShot.GetComponent<FireBallEffect>().ExplodeAndDestroy(encounter.Target.AimPoint, false);
         Require(stats.Hp == stats.MaxHp && !fade.enabled, "A previous life's projectile hit the respawned player");
         Debug.Log("PASS death animation, ore and coin loss, preserved upgrades, respawn and immunity");
+        player.transform.position = grave.transform.position + Vector3.up + Vector3.right * 5;
+        Require(!stats.TryRecoverGrave(), "Recovered a distant grave");
+        player.transform.position = grave.transform.position + Vector3.up + Vector3.right;
+        Physics.SyncTransforms();
+        stats.SumCoins = 5;
+        Require(stats.TryRecoverGrave() && !stats.TryRecoverGrave() && stats.SumCoins == 42 &&
+            stats.GetBlockCount(BlockType.Copper) == 1 && stats.GetBlockCount(BlockType.Gold) == 1 &&
+            stats.GetBlockCount(BlockType.Stone) == 1, "Grave recovery must be additive and happen only once");
+        yield return null;
+        Require(grave == null, "Collected grave was not removed");
+        Debug.Log("PASS one-time grave recovery, range, coins, ores and removal");
     }
 }
