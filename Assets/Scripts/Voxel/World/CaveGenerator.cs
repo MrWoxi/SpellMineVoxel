@@ -6,13 +6,19 @@ internal sealed class CaveGenerator
     internal static readonly Vector2Int ApproachOffset = new Vector2Int(-12, -9);
 
     private const int ChunkSize = ChunkData.ChunkSize;
-    private const int CellSpacing = 164;
+    private readonly int cellSpacing;
+    private readonly float chamberScale;
+    private readonly int linkPercent;
     private const int LayerSpacing = 64;
     private const int LastLayer = 2; // Deep layers 0..2 are floors 3..5.
     private const int HorizontalJitter = 9;
     private const int VerticalJitter = 5;
-    private const int ChamberReach = 49;
-    private const int ChamberHeight = 42;
+    // At scale 1.35 the widest wing reaches 37 + ceil(30 * sqrt(1.42)).
+    private const int ChamberReach = 74;
+    private const int ChamberHeight = 35;
+    private const int ChamberDepth = 16;
+    private const int MaxFloorRise = 7;
+    private const int DeckThickness = 3;
     private const int PassageReach = 33;
     private const int PassageHeight = 14;
     private const float CeilingVariation = 0.42f;
@@ -20,6 +26,8 @@ internal sealed class CaveGenerator
 
     private readonly uint seed;
     private readonly FastNoiseLite wallNoise;
+    private readonly CaveFloorRelief floorRelief;
+    private readonly float reliefScale;
     private readonly Volume[] entryChambers;
     private readonly Route[] entryRoutes;
     private readonly Vector3Int deepAnchor;
@@ -47,15 +55,21 @@ internal sealed class CaveGenerator
         _ => throw new ArgumentOutOfRangeException(nameof(floor))
     };
 
-    internal CaveGenerator(int worldSeed, Vector3Int entranceSurface, int approachSurfaceY)
+    internal CaveGenerator(int worldSeed, Vector3Int entranceSurface, int approachSurfaceY,
+        int cellSpacing = 128, float chamberScale = 1.2f, float linkChance = 0.75f, float reliefScale = 1f)
     {
+        this.cellSpacing = Math.Clamp(cellSpacing, 112, 180);
+        this.chamberScale = Math.Clamp(chamberScale, 1f, 1.35f);
+        linkPercent = (int)MathF.Round(Math.Clamp(linkChance, 0f, 1f) * 100f);
         seed = unchecked((uint)worldSeed);
+        this.reliefScale = Math.Clamp(reliefScale, 0f, 1f);
         wallNoise = new FastNoiseLite(unchecked((int)Mix(seed)));
         wallNoise.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
         wallNoise.SetFrequency(0.078f);
 
         int entranceX = entranceSurface.x + ApproachOffset.x;
         int entranceZ = entranceSurface.z + ApproachOffset.y;
+        floorRelief = new CaveFloorRelief(worldSeed, entranceX, entranceZ);
         int firstFloor = Math.Clamp(entranceSurface.y, approachSurfaceY - 12, approachSurfaceY) - 58;
         int drop = approachSurfaceY - firstFloor;
         Vector3Int At(int x, int depth, int z) => new Vector3Int(entranceX + x, firstFloor + depth, entranceZ + z);
@@ -65,6 +79,8 @@ internal sealed class CaveGenerator
         Vector3Int lowerHall = At(246, -38, 91);
         Vector3Int westPocket = At(99, -4, -59);
         Vector3Int lowerPocket = At(228, -44, 163);
+        Vector3Int gallery = At(173, -2, -97);
+        Vector3Int vault = At(312, -40, 175);
         deepAnchor = At(390, -99, 34);
         // Follow the same two downhill edges as the player leaving the third hall.
         Vector2Int cell = Vector2Int.zero;
@@ -77,24 +93,37 @@ internal sealed class CaveGenerator
 
         uint shape = Mix(seed ^ 0x7f4a7c15u);
         float angle = 0.23f + Next(ref shape, -12, 12) * 0.011f;
-        Vector3Int pillar = Offset(hall, 8, 0, 10);
+        Vector3Int pillar = Offset(hall, 13, 0, 16);
         entryChambers = new[]
         {
-            new Volume(Offset(hall, -5, 15, -3), 38, 24, 25, angle, hall.y, pillar),
+            new Volume(Offset(hall, -5, 15, -3), Scale(38), 24, Scale(25), angle, hall.y, pillar),
             new Volume(Offset(hall, 29, 20, 13), 34, 24, 28, angle + 0.23f, hall.y, pillar),
             new Volume(Offset(hall, -26, 13, -11), 32, 19, 20, angle - 0.36f, hall.y, pillar),
             new Volume(Offset(hall, -21, 12, 25), 21, 16, 20, angle + 0.91f, hall.y, pillar),
             new Volume(Offset(hall, 24, 8, -24), 19, 13, 17, angle - 0.52f, hall.y, pillar),
-            new Volume(Offset(lowerHall, 0, 12, 0), 30, 19, 28, angle + 1.12f, lowerHall.y),
+            new Volume(Offset(lowerHall, 0, 12, 0), Scale(32), 20, Scale(28), angle + 1.12f, lowerHall.y),
             new Volume(Offset(lowerHall, 15, 11, 14), 20, 16, 24, angle + 1.49f, lowerHall.y),
             new Volume(Offset(lowerHall, -21, 7, -9), 20, 13, 17, angle - 0.40f, lowerHall.y),
-            new Volume(Offset(westPocket, 0, 5, 0), 11, 10, 10, angle, westPocket.y),
-            new Volume(Offset(lowerPocket, 0, 6, 0), 15, 12, 10, angle + 0.66f, lowerPocket.y)
+            new Volume(Offset(westPocket, 0, 9, 0), Scale(21), 17, Scale(16), angle, westPocket.y),
+            new Volume(Offset(lowerPocket, 0, 8, 0), Scale(24), 15, Scale(18), angle + 0.66f, lowerPocket.y),
+            new Volume(Offset(gallery, 0, 7, 0), Scale(37), 13, Scale(14), angle - 0.65f, gallery.y),
+            new Volume(Offset(gallery, 16, 11, 9), Scale(17), 19, Scale(16), angle, gallery.y),
+            new Volume(Offset(vault, 0, 15, 0), Scale(25), 25, Scale(27), angle, vault.y,
+                Offset(vault, -10, 0, 10)),
+            new Volume(Offset(vault, 16, 9, -17), Scale(20), 15, Scale(18), angle, vault.y)
         };
 
         // The north and south routes share chambers, with rock separating their middle sections.
         entryRoutes = new[]
         {
+            new Route(true, Mix(seed ^ 8u), false,
+                westPocket, At(122, -4, -80), At(143, -2, -77), gallery),
+            new Route(false, Mix(seed ^ 9u), false,
+                gallery, At(186, -2, -64), At(158, 0, -42), At(169, 0, -9)),
+            new Route(true, Mix(seed ^ 10u), false,
+                lowerPocket, At(258, -44, 181), At(280, -40, 168), vault),
+            new Route(false, Mix(seed ^ 11u), false,
+                vault, At(309, -40, 142), At(280, -38, 125), At(276, -38, 89)),
             new Route(true, Mix(seed), true,
                 Approach(0, 0), Approach(10, 2), Approach(23, 8), Approach(39, 2),
                 Approach(52, -10), Approach(63, -4), Approach(78, -13), At(94, 0, 0), At(111, 0, 25)),
@@ -129,16 +158,17 @@ internal sealed class CaveGenerator
         }
 
         // Each cell owns its outgoing tunnels. Include sources whose neighbours may be inside the chunk.
-        const int horizontalReach = CellSpacing + HorizontalJitter + PassageReach;
+        int horizontalReach = cellSpacing + HorizontalJitter + PassageReach;
         int lastY = origin.y + ChunkSize - 1;
-        int firstLayer = Math.Max(0, CeilDivide(deepAnchor.y - lastY - LayerSpacing - VerticalJitter, LayerSpacing));
+        int reachBelow = Math.Max(LayerSpacing, ChamberDepth); // Downhill tunnel or chamber trench.
+        int firstLayer = Math.Max(0, CeilDivide(deepAnchor.y - lastY - reachBelow - VerticalJitter, LayerSpacing));
         int lastLayer = Math.Min(LastLayer, FloorDivide(deepAnchor.y - origin.y + VerticalJitter + ChamberHeight, LayerSpacing));
         if (firstLayer > lastLayer) return solidCount;
 
-        int firstX = CeilDivide(origin.x - deepAnchor.x - horizontalReach, CellSpacing);
-        int lastX = FloorDivide(origin.x + ChunkSize - 1 - deepAnchor.x + horizontalReach, CellSpacing);
-        int firstZ = CeilDivide(origin.z - deepAnchor.z - horizontalReach, CellSpacing);
-        int lastZ = FloorDivide(origin.z + ChunkSize - 1 - deepAnchor.z + horizontalReach, CellSpacing);
+        int firstX = CeilDivide(origin.x - deepAnchor.x - horizontalReach, cellSpacing);
+        int lastX = FloorDivide(origin.x + ChunkSize - 1 - deepAnchor.x + horizontalReach, cellSpacing);
+        int firstZ = CeilDivide(origin.z - deepAnchor.z - horizontalReach, cellSpacing);
+        int lastZ = FloorDivide(origin.z + ChunkSize - 1 - deepAnchor.z + horizontalReach, cellSpacing);
 
         for (int layer = firstLayer; layer <= lastLayer; layer++)
         for (int z = firstZ; z <= lastZ; z++)
@@ -149,7 +179,7 @@ internal sealed class CaveGenerator
 
             uint key = NodeKey(x, z, layer);
             Vector3Int floor = NodeFloor(x, z, layer, key);
-            if (new Bounds(Offset(floor, -ChamberReach, 0, -ChamberReach),
+            if (new Bounds(Offset(floor, -ChamberReach, -ChamberDepth, -ChamberReach),
                 Offset(floor, ChamberReach, ChamberHeight, ChamberReach)).Overlaps(origin))
                 CarveDeepChamber(blocks, origin, floor, key, ref solidCount);
 
@@ -161,12 +191,14 @@ internal sealed class CaveGenerator
             }
 
             // Only own edges in one horizontal direction to avoid drawing two tunnels for the same pair.
-            if ((key >> 8) % 100 < 53)
+            for (int edge = 0; edge < 2; edge++)
             {
-                var side = Displacement((int)((key >> 16) % 4));
+                uint edgeKey = Mix(key ^ (edge == 0 ? 0x65d200ceu : 0x248ad17fu));
+                if (edgeKey % 100 >= linkPercent) continue;
+                var side = Displacement(edge + (int)((edgeKey >> 16) & 2));
                 Vector3Int sideFloor = NodeFloor(x + side.x, z + side.y, layer,
                     NodeKey(x + side.x, z + side.y, layer));
-                CarveDeepRoute(blocks, origin, floor, sideFloor, Mix(key ^ 0x65d200ceu), ref solidCount);
+                CarveDeepRoute(blocks, origin, floor, sideFloor, edgeKey, ref solidCount);
             }
         }
 
@@ -195,9 +227,9 @@ internal sealed class CaveGenerator
         if (x == 0 && z == 0 && layer == 0) return deepAnchor;
 
         return Offset(deepAnchor,
-            x * CellSpacing + Next(ref key, -HorizontalJitter, HorizontalJitter),
+            x * cellSpacing + Next(ref key, -HorizontalJitter, HorizontalJitter),
             -layer * LayerSpacing + Next(ref key, -VerticalJitter, VerticalJitter),
-            z * CellSpacing + Next(ref key, -HorizontalJitter, HorizontalJitter));
+            z * cellSpacing + Next(ref key, -HorizontalJitter, HorizontalJitter));
     }
 
     private static Vector2Int Displacement(int index) => index switch
@@ -212,25 +244,35 @@ internal sealed class CaveGenerator
         _ => new Vector2Int(-1, -1)
     };
 
+    private int Scale(int radius) => (int)MathF.Round(radius * chamberScale);
+
     private void CarveDeepChamber(BlockType[] blocks, Vector3Int origin, Vector3Int floor, uint key,
         ref int solidCount)
     {
         float angle = Next(ref key, 0, 628) * 0.01f;
         float cos = MathF.Cos(angle);
         float sin = MathF.Sin(angle);
-        int radius = Next(ref key, 19, 30);
-        int height = Next(ref key, 12, 22);
-        int wingOffset = Next(ref key, 14, 21);
-        Vector3Int? pillar = (key & 3) == 0
-            ? Offset(floor, 7, 0, 8)
+        int shape = Next(ref key, 0, 3);
+        bool gallery = shape == 0;
+        bool vault = shape == 1;
+        bool twins = shape == 2;
+        int radius = Scale(gallery ? 42 : twins ? 18 : Next(ref key, 24, 32));
+        int width = Scale(gallery ? 14 : twins ? 15 : Next(ref key, 20, 28));
+        // Even at maximum roof displacement leave two solid rows under the next layer's trench.
+        int height = vault ? 21 : gallery ? 14 : Next(ref key, 15, 21);
+        int wingOffset = Scale(twins ? 27 : Next(ref key, 17, 24));
+        Vector3Int? pillar = vault || (key & 3) == 0
+            ? Offset(floor, 10, 0, 9)
             : null;
         var center = new Volume(Offset(floor, 0, height / 2, 0),
-            radius, height, Next(ref key, 17, 26), angle, floor.y, pillar);
-        var wing = new Volume(Offset(floor, (int)(cos * wingOffset), Next(ref key, 6, 13), (int)(sin * wingOffset)),
-            Next(ref key, 14, 23), Next(ref key, 12, 20), Next(ref key, 12, 20), angle + 0.31f, floor.y, pillar);
-        var pocket = new Volume(Offset(floor, (int)(sin * wingOffset), Next(ref key, 5, 9), (int)(-cos * wingOffset)),
-            Next(ref key, 12, 18), Next(ref key, 9, 14), Next(ref key, 10, 17), angle - 0.61f, floor.y, pillar);
-
+            radius, height, width, angle, floor.y, pillar);
+        int dx = (int)(cos * wingOffset);
+        int dz = (int)(sin * wingOffset);
+        var wing = new Volume(Offset(floor, dx, 10, dz),
+            Scale(22), twins ? 21 : 17, Scale(19), angle + 0.31f, floor.y, pillar);
+        var pocket = twins
+            ? new Volume(Offset(floor, -dx, 12, -dz), Scale(22), 20, Scale(21), angle, floor.y, pillar)
+            : new Volume(Offset(floor, dz, 7, -dx), Scale(17), 14, Scale(15), angle - 0.61f, floor.y, pillar);
         CarveVolume(blocks, origin, center, ref solidCount);
         CarveVolume(blocks, origin, wing, ref solidCount);
         CarveVolume(blocks, origin, pocket, ref solidCount);
@@ -254,35 +296,51 @@ internal sealed class CaveGenerator
             int dz = worldZ - volume.Center.z;
             float zTerm = dz * dz * volume.ZWeight;
             float cross = dz * volume.CrossWeight;
-            for (int y = minY; y <= maxY; y++)
+            bool nearPillar = pillar.HasValue && Math.Abs(worldZ - pillar.Value.z) <= 12;
+            for (int x = minX; x <= maxX; x++)
             {
-                int worldY = origin.y + y;
-                int dy = worldY - volume.Center.y;
-                float yzTerm = zTerm + dy * dy * volume.YWeight;
-                float variation = dy > 0 ? CeilingVariation : WallVariation;
-                float maxDistance = 1f + variation;
-                float innerDistance = 1f - variation;
-                float pillarShift = Math.Clamp((worldY - volume.Bounds.Min.y) * 0.12f - 2f, -2f, 4f);
-                bool nearPillar = pillar.HasValue && Math.Abs(worldZ - pillar.Value.z) <= 12;
-                float pillarZ = nearPillar ? (worldZ - pillar.Value.z + pillarShift * 0.4f) / 10f : 0f;
-                float pillarWidth = 6f + Math.Max(0, 9 - (worldY - volume.Bounds.Min.y)) * 0.32f;
-                int index = Index.GetIndex(minX, y, z);
-                for (int x = minX; x <= maxX; x++, index++)
+                int worldX = origin.x + x;
+                int dx = worldX - volume.Center.x;
+                float horizontal = zTerm + dx * (dx * volume.XWeight + cross);
+                if (horizontal >= 1f + CeilingVariation) continue;
+
+                // Solve the lower and upper ellipses once per column. World coordinates
+                // keep the same outline on both sides of a horizontal chunk boundary.
+                float noise = wallNoise.GetNoise(worldX + volume.Floor, worldZ - volume.Floor);
+                float roof = 1f + CeilingVariation * noise - horizontal;
+                if (roof <= 0f) continue;
+                int top = Math.Min(maxY, volume.Center.y - origin.y + (int)(volume.RadiusY * MathF.Sqrt(roof)));
+                if (top < minY) continue;
+
+                float wall = 1f + WallVariation * noise - horizontal;
+                int bottom = volume.Center.y - (int)(volume.RadiusY * MathF.Sqrt(Math.Max(0f, wall)));
+                int floor = volume.Floor;
+                bool bridge = false;
+                if (reliefScale > 0f && origin.y <= floor + MaxFloorRise && bottom <= floor + MaxFloorRise)
+                {
+                    int offset = (int)MathF.Round(reliefScale * floorRelief.Sample(worldX, worldZ, floor, out bridge));
+                    bridge &= offset <= -6;
+                    // Extend only columns that reached the original floor. Taper at the rim.
+                    if (offset < 0 && bottom <= floor)
+                        bottom = floor + Math.Max(offset, (bottom - floor) * 4);
+                    floor += offset;
+                }
+                int start = Math.Max(minY, Math.Max(bottom, floor) - origin.y);
+                bool checkPillar = nearPillar && Math.Abs(worldX - pillar.Value.x) <= 12;
+                int index = Index.GetIndex(x, start, z);
+                for (int y = start; y <= top; y++, index += ChunkSize)
                 {
                     if (blocks[index] != BlockType.Stone) continue;
-
-                    int worldX = origin.x + x;
-                    int dx = worldX - volume.Center.x;
-                    float distance = yzTerm + dx * (dx * volume.XWeight + cross);
-                    if (distance >= maxDistance) continue;
-                    if (nearPillar)
+                    int aboveFloor = origin.y + y - volume.Floor;
+                    if (bridge && aboveFloor >= -DeckThickness && aboveFloor < 0) continue;
+                    if (checkPillar)
                     {
-                        float pillarX = (worldX - pillar.Value.x - pillarShift) / pillarWidth;
+                        float shift = Math.Clamp(aboveFloor * 0.12f - 2f, -2f, 4f);
+                        float width = 6f + Math.Clamp(9 - aboveFloor, 0, 9) * 0.32f;
+                        float pillarX = (worldX - pillar.Value.x - shift) / width;
+                        float pillarZ = (worldZ - pillar.Value.z + shift * 0.4f) / 10f;
                         if (pillarX * pillarX + pillarZ * pillarZ < 1f) continue;
                     }
-                    if (distance > innerDistance &&
-                        distance >= 1f + variation * wallNoise.GetNoise(worldX, worldY, worldZ))
-                        continue;
 
                     blocks[index] = BlockType.Air;
                     solidCount--;
@@ -307,9 +365,11 @@ internal sealed class CaveGenerator
         int change = Math.Abs(rise);
         int direction = Math.Sign(rise);
         // Leave level landings at both rooms and vary the grade within one voxel per slice.
-        int earlyRun = length * 2 / 5 - length / 5;
-        int middleRun = length * 3 / 5 - length * 2 / 5;
-        int lateRun = length * 4 / 5 - length * 3 / 5;
+        int landing = Math.Min(length / 5, (length - change) / 2);
+        int slope = length - 2 * landing;
+        int earlyRun = slope / 3;
+        int middleRun = slope * 2 / 3 - earlyRun;
+        int lateRun = slope - earlyRun - middleRun;
         int early = Math.Clamp(change / 3 + Next(ref key, -4, 4),
             Math.Max(0, change - middleRun - lateRun), Math.Min(change, earlyRun));
         int late = Math.Clamp(change * 2 / 3 + Next(ref key, -4, 4),
@@ -320,8 +380,9 @@ internal sealed class CaveGenerator
         for (int i = 1; i < 5; i++)
         {
             int bend = side * Next(ref key, 12, 24);
-            int along = alongStart + run * i / 5;
-            int across = acrossStart + acrossRun * i / 5 + bend;
+            int step = landing + slope * (i - 1) / 3;
+            int along = alongStart + Math.Sign(run) * step;
+            int across = acrossStart + acrossRun * step / length + bend;
             int y = start.y + direction * (i == 1 ? 0 : i == 2 ? early : i == 3 ? late : change);
             knots[i] = alongX ? new Vector3Int(along, y, across) : new Vector3Int(across, y, along);
             side = -side;
@@ -399,7 +460,8 @@ internal sealed class CaveGenerator
         internal readonly Vector3Int? Pillar;
         internal readonly Bounds Bounds;
         internal readonly float XWeight;
-        internal readonly float YWeight;
+        internal readonly int RadiusY;
+        internal readonly int Floor;
         internal readonly float ZWeight;
         internal readonly float CrossWeight;
 
@@ -414,14 +476,16 @@ internal sealed class CaveGenerator
             XWeight = cos * cos * xWeight + sin * sin * zWeight;
             ZWeight = sin * sin * xWeight + cos * cos * zWeight;
             CrossWeight = 2f * cos * sin * (xWeight - zWeight);
-            YWeight = 1f / (ry * ry);
+            RadiusY = ry;
+            Floor = floor;
 
             // The interval includes the maximum positive noise displacement and the horizontal rotation.
             float expansion = MathF.Sqrt(1f + CeilingVariation);
             int x = (int)Math.Ceiling(expansion * MathF.Sqrt(rx * rx * cos * cos + rz * rz * sin * sin));
             int z = (int)Math.Ceiling(expansion * MathF.Sqrt(rx * rx * sin * sin + rz * rz * cos * cos));
             int y = (int)Math.Ceiling(expansion * ry);
-            Bounds = new Bounds(Offset(center, -x, Math.Max(floor - center.y, -y), -z), Offset(center, x, y, z));
+            Bounds = new Bounds(new Vector3Int(center.x - x, floor - ChamberDepth, center.z - z),
+                Offset(center, x, y, z));
         }
     }
 

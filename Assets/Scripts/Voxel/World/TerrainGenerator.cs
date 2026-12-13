@@ -7,7 +7,21 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
 
     public float BaseHeight;
     public NoiseOctaveSettings[] Octaves;
+
+    [Header("Caves")]
     [SerializeField] private Vector2Int caveEntrance = new Vector2Int(16, 12);
+    [SerializeField, Range(112, 180)]
+    [Tooltip("Horizontal spacing of cave cells in blocks.")]
+    private int caveCellSpacing = 128;
+    [SerializeField, Range(1f, 1.35f)]
+    [Tooltip("Size multiplier for cave chambers.")]
+    private float caveChamberScale = 1.2f;
+    [SerializeField, Range(0f, 1f)]
+    [Tooltip("Chance of an additional passage between neighboring cave cells.")]
+    private float caveLinkChance = 0.75f;
+    [SerializeField, Range(0f, 1f)]
+    [Tooltip("Strength of cave floor relief. 0 gives flat floors, 1 gives full hills, pits, and bridge fissures.")]
+    private float caveReliefScale = 1f;
 
     [Serializable]
     public class NoiseOctaveSettings
@@ -37,7 +51,9 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     {
         OreVeins[] oreVeins = TryGetComponent<OreGenerator>(out var ores)
             ? ores.CreateSnapshot(WorldSeed) : Array.Empty<OreVeins>();
-        snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, WorldSeed, caveEntrance);
+        snapshot = new TerrainSnapshot(BaseHeight, Octaves, oreVeins, WorldSeed, caveEntrance,
+            Mathf.Clamp(caveCellSpacing, 112, 180), Mathf.Clamp(caveChamberScale, 1f, 1.35f),
+            Mathf.Clamp01(caveLinkChance), Mathf.Clamp01(caveReliefScale));
     }
 
     public float GetSurfaceHeight(float x, float z) => snapshot.GetHeight(x, z);
@@ -174,7 +190,8 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         private readonly (FastNoiseLite Noise, float Amplitude)[] octaves;
 
         internal TerrainSnapshot(float baseHeight, NoiseOctaveSettings[] settings, OreVeins[] oreVeins,
-            int worldSeed, Vector2Int caveEntrance)
+            int worldSeed, Vector2Int caveEntrance, int caveCellSpacing, float caveChamberScale,
+            float caveLinkChance, float caveReliefScale)
         {
             this.baseHeight = baseHeight;
             OreVeins = oreVeins;
@@ -201,7 +218,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
             Vector2Int approach = caveEntrance + CaveGenerator.ApproachOffset;
             int approachSurfaceY = Mathf.CeilToInt(GetHeight(approach.x, approach.y));
             Caves = new CaveGenerator(worldSeed, new Vector3Int(caveEntrance.x, surfaceY, caveEntrance.y),
-                approachSurfaceY);
+                approachSurfaceY, caveCellSpacing, caveChamberScale, caveLinkChance, caveReliefScale);
         }
 
         internal float GetHeight(float worldX, float worldZ)
