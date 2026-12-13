@@ -312,8 +312,7 @@ internal sealed class AstralSkillView : MonoBehaviour
         {
             var ore = Workshop.OreTypes[i];
             float y = 100 + 27 * i;
-            Vector4 color = ore.GetColor() / 255f;
-            Paint(At(inventory, $"{ore}Swatch", 25, y + 7, 11, 11), new Color(color.x, color.y, color.z, 1));
+            Paint(At(inventory, $"{ore}Swatch", 22, y + 4, 18, 18), Color.white).sprite = BlockIcons.Get(ore);
             Text(inventory, $"{ore}Name", AstralOreProgress.OreName(ore), 46, y, 177, 26, 17, Body);
             inventoryAmounts[i] = Text(inventory, $"{ore}Count", "", 232, y, 87, 26, 17, Paper, TextAlignmentOptions.Right);
         }

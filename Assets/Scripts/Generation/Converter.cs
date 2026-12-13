@@ -1,15 +1,5 @@
-// =====================================================================
-//  VoxImporter.cs
-//  Положи файл сюда:  Assets/Editor/VoxImporter.cs
-//
-//  ПЕРЕД ИСПОЛЬЗОВАНИЕМ:
-//    1) Добавь в enum BlockType значение Error (в самый КОНЕЦ списка).
-//    2) Дай ему фиолетовый цвет в GetColor():
-//           case BlockType.Error: return new Vector4(255, 0, 255, 255);
-//       (предполагается, что GetColor() возвращает значения 0..255)
-//
 //  КАК ПОЛЬЗОВАТЬСЯ:
-//    Tools -> Print Block Colors   покажет цвета твоих блоков
+//    Tools -> Print Block Colors   покажет цвета для MagicaVoxel
 //    Tools -> Import VOX           выбрать .vox и место сохранения ассета
 // =====================================================================
 #if UNITY_EDITOR
@@ -111,24 +101,30 @@ public static class VoxImporter
 {
     static int Pack(int r, int g, int b) => (r << 16) | (g << 8) | b;
 
-    // Таблица "цвет -> тип блока", собранная из твоих блоков
-    static Dictionary<int, BlockType> BuildColorTable()
+    // Keep VOX identifiers stable when the display palette changes.
+    // For example, #AB947A is Ground in .vox files and Stone in Resurrect64.
+    static readonly Dictionary<int, BlockType> BlockByVoxColor = new()
     {
-        var table = new Dictionary<int, BlockType>();
-        foreach (BlockType t in Enum.GetValues(typeof(BlockType)))
-        {
-            if (t == BlockType.Air || t == BlockType.Error) continue;
-
-            Vector4 c = t.GetColor();                    // ожидаем 0..255
-            int key = Pack(Mathf.RoundToInt(c.x), Mathf.RoundToInt(c.y), Mathf.RoundToInt(c.z));
-
-            if (table.ContainsKey(key))
-                Debug.LogWarning($"VOX: у блоков {table[key]} и {t} одинаковый цвет, будет использован {table[key]}");
-            else
-                table.Add(key, t);
-        }
-        return table;
-    }
+        [Pack(162, 169, 71)] = BlockType.Grass,
+        [Pack(155, 171, 178)] = BlockType.Stone,
+        [Pack(255, 255, 255)] = BlockType.Snow,
+        [Pack(103, 102, 51)] = BlockType.Leaves,
+        [Pack(171, 148, 122)] = BlockType.Ground,
+        [Pack(76, 62, 36)] = BlockType.Wood,
+        [Pack(49, 54, 56)] = BlockType.Bedrock,
+        [Pack(62, 53, 70)] = BlockType.Coal,
+        [Pack(205, 104, 61)] = BlockType.Copper,
+        [Pack(146, 169, 132)] = BlockType.Tin,
+        [Pack(150, 108, 108)] = BlockType.Iron,
+        [Pack(199, 220, 208)] = BlockType.Silver,
+        [Pack(249, 194, 43)] = BlockType.Gold,
+        [Pack(11, 138, 143)] = BlockType.Mithril,
+        [Pack(237, 128, 153)] = BlockType.Orichalcum,
+        [Pack(232, 59, 59)] = BlockType.Adamantine,
+        [Pack(145, 219, 105)] = BlockType.Chlorophyte,
+        [Pack(144, 94, 169)] = BlockType.Demonite,
+        [Pack(143, 248, 226)] = BlockType.Luminite,
+    };
 
     // -----------------------------------------------------------------
     //  МЕТОД 1: байты .vox -> массив блоков
@@ -154,7 +150,6 @@ public static class VoxImporter
         var blocks = new BlockType[sizeX * sizeY * sizeZ];
         Array.Fill(blocks, BlockType.Air);
 
-        var table = BuildColorTable();
         int errors = 0;
 
         for (int vz = 0; vz < m.SizeZ; vz++)
@@ -167,7 +162,7 @@ public static class VoxImporter
                     Color32 col = file.Palette[c - 1];
 
                     BlockType type;
-                    if (!table.TryGetValue(Pack(col.r, col.g, col.b), out type))
+                    if (!BlockByVoxColor.TryGetValue(Pack(col.r, col.g, col.b), out type))
                     {
                         type = BlockType.Error;
                         errors++;
@@ -250,11 +245,10 @@ public static class VoxImporter
     [MenuItem("Tools/Print Block Colors")]
     static void PrintBlockColors()
     {
-        foreach (BlockType t in Enum.GetValues(typeof(BlockType)))
+        foreach (var pair in BlockByVoxColor)
         {
-            Vector4 c = t.GetColor();
-            int r = Mathf.RoundToInt(c.x), g = Mathf.RoundToInt(c.y), b = Mathf.RoundToInt(c.z);
-            Debug.Log($"{t}: RGB({r}, {g}, {b})   HEX #{r:X2}{g:X2}{b:X2}");
+            int r = pair.Key >> 16, g = (pair.Key >> 8) & 255, b = pair.Key & 255;
+            Debug.Log($"{pair.Value}: RGB({r}, {g}, {b})   HEX #{pair.Key:X6}");
         }
     }
 }

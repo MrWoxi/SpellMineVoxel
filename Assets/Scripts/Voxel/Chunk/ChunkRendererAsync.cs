@@ -304,13 +304,15 @@ public class ChunkRendererAsync : MonoBehaviour
     }
 
 
+    private void AddMaterialData(List<Vector4> uv3s, BlockType type, Vector3Int localPosition)
+    {
+        Vector4 data = type.GetMaterialData(chunkData.ChunkPosition + localPosition);
+        for (int i = 0; i < 4; i++) uv3s.Add(data);
+    }
+
     private void GenerateSideZ_Back(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
 
         verts.Add((new Vector3(0, 0, 0) + BlocksPosition));
         verts.Add((new Vector3(0, 1, 0) + BlocksPosition));
@@ -321,11 +323,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideZ_Forward(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
 
         verts.Add((new Vector3(0, 0, 1) + BlocksPosition) );
         verts.Add((new Vector3(1, 0, 1) + BlocksPosition) );
@@ -336,11 +334,7 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void GenerateSideX_Left(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
         verts.Add((new Vector3(0, 0, 0) + BlocksPosition) );
         verts.Add((new Vector3(0, 0, 1) + BlocksPosition) );
         verts.Add((new Vector3(0, 1, 0) + BlocksPosition) );
@@ -350,11 +344,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideX_Right(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
         verts.Add((new Vector3(1, 0, 0) + BlocksPosition) );
         verts.Add((new Vector3(1, 1, 0) + BlocksPosition) );
         verts.Add((new Vector3(1, 0, 1) + BlocksPosition) );
@@ -365,11 +355,7 @@ public class ChunkRendererAsync : MonoBehaviour
 
     private void GenerateSideY_Down(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
         verts.Add((new Vector3(0, 0, 0) + BlocksPosition) );
         verts.Add((new Vector3(1, 0, 0) + BlocksPosition) );
         verts.Add((new Vector3(0, 0, 1) + BlocksPosition) );
@@ -379,11 +365,7 @@ public class ChunkRendererAsync : MonoBehaviour
     }
     private void GenerateSideY_Up(Vector3Int BlocksPosition, List<Vector3> verts, List<int> tris, List<Vector2> uvs, List<Vector4> uv3s, BlockType blockType)
     {
-        Vector4 color = blockType.GetTerrainMaterialData();
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
-        uv3s.Add(color);
+        AddMaterialData(uv3s, blockType, BlocksPosition);
         verts.Add((new Vector3(0, 1, 0) + BlocksPosition) );
         verts.Add((new Vector3(0, 1, 1) + BlocksPosition) );
         verts.Add((new Vector3(1, 1, 0) + BlocksPosition) );
@@ -409,7 +391,7 @@ public class ChunkRendererAsync : MonoBehaviour
         tris.Add(vertexCount - 1);
         tris.Add(vertexCount - 2);
     }
-    public async Task<(Vector3[] positions, Vector4[] colors, int deleted, Dictionary<BlockType, int> blockCounts)>
+    public async Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>
         DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius)
     {
         Vector3 localPoint = transform.InverseTransformPoint(worldHitPoint);
@@ -438,7 +420,7 @@ public class ChunkRendererAsync : MonoBehaviour
                 int index;
                 int SizeResult = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
                 var positions = new Vector3[SizeResult];
-                var colors = new Vector4[SizeResult];
+                var materialData = new Vector4[SizeResult];
                 Dictionary<BlockType, int> blockCounts = null;
                 for (int z = minZ; z <= maxZ; z++)
                 {
@@ -454,7 +436,8 @@ public class ChunkRendererAsync : MonoBehaviour
                                 continue;
                             }
 
-                            if (IntersectionFigure.IsIntersectionShereAndBlock(new Vector3Int(x, y, z) + chunkData.ChunkPosition, worldHitPoint, worldRadius))
+                            var worldPosition = new Vector3Int(x, y, z) + chunkData.ChunkPosition;
+                            if (IntersectionFigure.IsIntersectionShereAndBlock(worldPosition, worldHitPoint, worldRadius))
                             {
                                 index = GetIndex(x, y, z);
 
@@ -462,8 +445,8 @@ public class ChunkRendererAsync : MonoBehaviour
                                 if (type != BlockType.Air && type != BlockType.Bedrock)
                                 {
 
-                                    positions[deleted] = new Vector3(x, y, z) + chunkData.ChunkPosition + new Vector3(0.5f, 0.5f, 0.5f);
-                                    colors[deleted] = type.GetColor() / 255f;
+                                    positions[deleted] = (Vector3)worldPosition + new Vector3(0.5f, 0.5f, 0.5f);
+                                    materialData[deleted] = type.GetMaterialData(worldPosition);
                                     blocks[index] = BlockType.Air;
 
                                     deleted++;
@@ -481,7 +464,7 @@ public class ChunkRendererAsync : MonoBehaviour
                     }
                 }
                 chunkData.ActiveBlockCount -= deleted;
-                return ((positions, colors, deleted, blockCounts), deleted > 0);
+                return ((positions, materialData, deleted, blockCounts), deleted > 0);
             }));
         }
         finally

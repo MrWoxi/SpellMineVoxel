@@ -104,7 +104,7 @@ public class ChunkManager : Singleton<ChunkManager>
             }
         }
 
-        var deleteTasks = new List<Task<(Vector3[] positions, Vector4[] colors, int deleted, Dictionary<BlockType, int> blockCounts)>>();
+        var deleteTasks = new List<Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>>();
         foreach (GameObject chunk in Chunks)
         {
             deleteTasks.Add(chunk.GetComponent<ChunkRendererAsync>().DeleteBlocksAsync(worldHitPoint , worldRadius));
@@ -140,15 +140,15 @@ public class ChunkManager : Singleton<ChunkManager>
             if (particleManager != null)
             {
                 var allPositions = new Vector3[total];
-                var allColors = new Vector4[total];
+                var allMaterialData = new Vector4[total];
                 int offset = 0;
                 foreach (var result in results)
                 {
                     Array.Copy(result.positions, 0, allPositions, offset, result.deleted);
-                    Array.Copy(result.colors, 0, allColors, offset, result.deleted);
+                    Array.Copy(result.materialData, 0, allMaterialData, offset, result.deleted);
                     offset += result.deleted;
                 }
-                particleManager.SpawnParicle(allPositions, allColors, worldHitPoint, worldRadius, force);
+                particleManager.SpawnParicle(allPositions, allMaterialData, worldHitPoint, worldRadius, force);
             }
 
             foreach (var result in results)

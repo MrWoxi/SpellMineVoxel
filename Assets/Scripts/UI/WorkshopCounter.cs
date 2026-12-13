@@ -96,8 +96,7 @@ internal sealed class WorkshopCounter
         stock = stats.GetBlockCount(selected);
         keep = exchange.Reserve(selected);
         title.text = AstralOreProgress.OreName(selected);
-        ore.sprite = theme.OreIcon(selected);
-        ore.color = theme.OreTint(selected);
+        ore.sprite = BlockIcons.Get(selected);
         rate.text = Workshop.GetUnitPrice(selected) + " мон. за ед.";
         // Changing a slider's bounds can fire a callback before the selection is ready.
         slider.onValueChanged.RemoveListener(OnSlide);
@@ -187,7 +186,7 @@ internal sealed class WorkshopCounter
                 var slot = At(list, type.ToString(), 21 + i % 2 * 306, 60 + i / 2 * 72, 294, 64);
                 var rim = Paint(slot, Gold, theme.Rounded);
                 var button = Control(slot, "Ore_" + type, 2, 2, 290, 60, () => SelectOre(type), Ink);
-                Paint(At(slot, "Icon", 11, 10, 44, 44), theme.OreTint(type), theme.OreIcon(type));
+                Paint(At(slot, "Icon", 11, 10, 44, 44), Color.white, BlockIcons.Get(type));
                 var name = Label(slot, "Name", AstralOreProgress.OreName(type), 65, 2, 150, 34, 26, Paper, TextAlignmentOptions.Left);
                 Label(slot, "Price", Workshop.GetUnitPrice(type) + " мон.", 65, 32, 132, 26, 21, Muted, TextAlignmentOptions.Left);
                 var count = Label(slot, "Stock", "", 201, 5, 78, 54, 28, Paper, TextAlignmentOptions.Right);

@@ -10,9 +10,4 @@ public sealed class WorkshopTheme : ScriptableObject
     public Sprite Rounded;
     public Sprite Stone;
     public Sprite Gold;
-
-    internal Sprite OreIcon(BlockType type) => type == BlockType.Gold ? Gold : Stone;
-
-    internal Color OreTint(BlockType type) =>
-        type == BlockType.Gold ? Color.white : Color.Lerp((Color)(type.GetColor() / 255f), Color.white, 0.4f);
 }

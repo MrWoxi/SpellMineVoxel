@@ -48,28 +48,12 @@ internal sealed class PlayerHudView
         Icon("CoinIcon", coinRow, Load("Coin"));
         coins = Count(coinRow, "CoinCount", GoldText, 31, font);
 
-        var grass = Load("Grass");
-        var ground = Load("Ground");
-        var stone = Load("Stone");
-        var snow = Load("Snow");
-        var gold = Load("Gold");
         foreach (BlockType type in Enum.GetValues(typeof(BlockType)))
         {
             if (type is BlockType.Air or BlockType.Error) continue;
 
             var row = TopRightRow("InventoryRow_" + type, rect, Margin + RowHeight);
-            Sprite material = type switch
-            {
-                BlockType.Grass => grass,
-                BlockType.Ground => ground,
-                BlockType.Stone => stone,
-                BlockType.Snow => snow,
-                BlockType.Gold => gold,
-                _ => null
-            };
-            var icon = Icon("MaterialIcon", row, material ?? stone);
-            if (material == null)
-                icon.color = FallbackTint(type);
+            Icon("MaterialIcon", row, BlockIcons.Get(type));
             inventory.Add(new InventoryRow(type, row, Count(row, "Count", Color.white, 29, font)));
             row.gameObject.SetActive(false);
         }
@@ -111,13 +95,6 @@ internal sealed class PlayerHudView
     }
 
     private static Sprite Load(string key) => Resources.Load<Sprite>(ArtPath + key);
-
-    private static Color FallbackTint(BlockType type)
-    {
-        Color material = (Color)(type.GetColor() / 255f);
-        // A little white keeps the source stone texture readable at HUD size.
-        return Color.Lerp(material, Color.white, .4f);
-    }
 
     private static void SetFill(UnityEngine.UI.Image fill, float value, float maximum)
     {
@@ -167,13 +144,11 @@ internal sealed class PlayerHudView
         => Place(name, parent, Vector2.one, Vector2.one, new Vector2(-Margin, -top),
             new Vector2(StackWidth, RowHeight));
 
-    private static UnityEngine.UI.Image Icon(string name, RectTransform row, Sprite art)
+    private static void Icon(string name, RectTransform row, Sprite art)
     {
         var rect = Place(name, row, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, 0),
             Vector2.one * IconSize);
-        var image = AddImage(rect, art);
-        image.preserveAspect = true;
-        return image;
+        AddImage(rect, art).preserveAspect = true;
     }
 
     private static TMP_Text Count(RectTransform row, string name, Color color, float size, TMP_FontAsset font)

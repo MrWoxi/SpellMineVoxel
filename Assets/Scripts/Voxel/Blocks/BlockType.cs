@@ -25,50 +25,54 @@ public enum BlockType : byte
     Luminite = 19,
 }
 
+public static class BlockAtlasLayout
+{
+    public const int Columns = 3;
+    public const int Rows = 9;
+}
+
 public static class BlockTypeExtensions
 {
-    // The chunk shader reads UV3.w as a texture family, not opacity.
-    // Keep UI swatches and destruction particles on the regular RGBA color path.
-    internal static Vector4 GetTerrainMaterialData(this BlockType type)
+    // Three 3 x 3 sheets, stacked vertically. Read each from the top left.
+    public static int GetTextureIndex(this BlockType type) => type switch
     {
-        Vector4 data = type.GetColor();
-        data.w = type switch
-        {
-            BlockType.Stone or BlockType.Bedrock => 1,
-            BlockType.Grass => 2,
-            >= BlockType.Coal and <= BlockType.Luminite => 3,
-            _ => 0,
-        };
-        return data;
-    }
+        BlockType.Grass => 0,
+        BlockType.Ground => 1,
+        BlockType.Snow => 2,
+        BlockType.Stone => 3,
+        BlockType.Bedrock => 5,
+        BlockType.Leaves => 6,
+        BlockType.Wood => 7,
+        >= BlockType.Coal and <= BlockType.Gold => 9 + (int)type - (int)BlockType.Coal,
+        >= BlockType.Mithril and <= BlockType.Luminite => 18 + (int)type - (int)BlockType.Mithril,
+        _ => 0
+    };
 
-    public static Vector4 GetColor(this BlockType type)
+    // UV channel 2 and the VFX buffer carry the same unnormalized texture index in W.
+    public static Vector4 GetMaterialData(this BlockType type, Vector3Int worldPosition)
     {
-        return type switch
+        // Hash the block origin so all faces and its debris keep the same pattern.
+        uint hash;
+        unchecked
         {
-            BlockType.Error => new Vector4(255, 0, 255, 255),
-            BlockType.Air => new Vector4(0, 0, 0, 0),
-            BlockType.Grass => new Vector4(162, 169, 71, 255),
-            BlockType.Stone => new Vector4(155, 171, 178, 255),
-            BlockType.Snow => new Vector4(255, 255, 255, 255),
-            BlockType.Leaves => new Vector4(103, 102, 51, 255),
-            BlockType.Ground => new Vector4(171, 148, 122, 255),
-            BlockType.Wood => new Vector4(76, 62, 36, 255),
-            BlockType.Bedrock => new Vector4(49, 54, 56, 255),
-            BlockType.Coal => new Vector4(62, 53, 70, 255),
-            BlockType.Copper => new Vector4(205, 104, 61, 255),
-            BlockType.Tin => new Vector4(146, 169, 132, 255),
-            BlockType.Iron => new Vector4(150, 108, 108, 255),
-            BlockType.Silver => new Vector4(199, 220, 208, 255),
-            BlockType.Gold => new Vector4(249, 194, 43, 255),
-            BlockType.Mithril => new Vector4(11, 138, 143, 255),
-            BlockType.Orichalcum => new Vector4(237, 128, 153, 255),
-            BlockType.Adamantine => new Vector4(232, 59, 59, 255),
-            BlockType.Chlorophyte => new Vector4(145, 219, 105, 255),
-            BlockType.Demonite => new Vector4(144, 94, 169, 255),
-            BlockType.Luminite => new Vector4(143, 248, 226, 255),
+            hash = (uint)(worldPosition.x * 92837111 ^ worldPosition.y * 689287499 ^ worldPosition.z * 283923481);
+            hash ^= hash >> 16;
+            hash *= 0x7feb352du;
+            hash ^= hash >> 15;
+        }
 
-            _ => new Vector4(255, 0, 255, 255),
+        int index = type switch
+        {
+            BlockType.Stone when (hash & 1) != 0 => 4,
+            BlockType.Grass when (hash & 1) != 0 => 8,
+            BlockType.Coal when hash % 3 == 0 => 15,
+            BlockType.Copper when hash % 3 == 0 => 16,
+            BlockType.Gold when hash % 3 == 0 => 17,
+            BlockType.Mithril when hash % 3 == 0 => 24,
+            BlockType.Demonite when hash % 3 == 0 => 25,
+            BlockType.Luminite when hash % 3 == 0 => 26,
+            _ => type.GetTextureIndex()
         };
+        return new Vector4(0, 0, 0, index);
     }
 }
