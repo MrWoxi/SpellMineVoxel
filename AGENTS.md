@@ -6,7 +6,7 @@ SpellMineVoxel — инкрементальная игра от первого �
 
 - Unity **6000.5.6f1**, URP, Input System, uGUI и VFX Graph. В сборку по порядку включены три сцены из `Assets/Game/Scenes` — `Menu.unity`, `Loading.unity` и `SampleScene.unity`.
 - `Assets/Scripts/Voxel` содержит данные мира и операции над ним. `TerrainGenerator` на FastNoiseLite генерирует чанки размером 32³. `ChunkSpawner` создаёт чанки рядом с игроком, `ChunkManager` хранит их и передаёт изменения в `ChunkRendererAsync`, который перестраивает меши и коллайдеры.
-- `Assets/Scripts/Player`, `Wand` и `Spell` обслуживают игрока и заклинания. Ввод через `PlayerWandInput` проходит к `WandAnimator` и `WandEffectDestroyed`. Снаряд вызывает взрыв, а `ExplosionDestroyed` передаёт точку и радиус разрушения в `ChunkManager`.
+- `Assets/Scripts/Player`, `Wand` и `Spell` обслуживают игрока и заклинания. Ввод через `PlayerWandInput` проходит к `WandAnimator` и `DestructionWandEffect`. Снаряд вызывает взрыв, а `DestructionExplosion` передаёт точку и радиус разрушения в `ChunkManager`.
 - `PlayerStats` хранит здоровье, ману, параметры фаербола, множитель скорости, запас материалов и монеты. `PlayerUI` получает события об изменениях игрока и обновляет HUD. В `Assets/Scripts/UI` находятся мастерская и дерево навыков. Сцены, префабы, визуальные эффекты, материалы и настройки руд лежат в `Assets/Game`. Настройки Unity и зависимости находятся в `ProjectSettings` и `Packages`.
 
 ## Текущее состояние

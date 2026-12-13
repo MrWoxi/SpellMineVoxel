@@ -5,9 +5,9 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-internal sealed class WorkshopMenu : MonoBehaviour
+internal sealed class TraderMenu : MonoBehaviour
 {
-    private WorkshopCounter counter;
+    private TradingView trading;
     private AstralSkillView astralTree;
     private AstralOreProgress astralProgress;
     private PlayerStats stats;
@@ -17,69 +17,42 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private GameObject hint;
     private bool subscribed;
 
-    internal static WorkshopMenu Create(PlayerStats stats, Func<bool> canTrade, Action requestClose)
+    internal static TraderMenu Create(PlayerStats stats, Func<bool> canTrade, Action requestClose)
     {
-        var root = new GameObject("WorkshopCanvas", typeof(RectTransform), typeof(Canvas),
-            typeof(CanvasScaler), typeof(GraphicRaycaster));
-        var canvas = root.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        // Above the gameplay HUD (100), below the pause canvas (500).
-        canvas.sortingOrder = 400;
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1200f, 800f);
-        scaler.matchWidthOrHeight = 0.35f;
+        // Above the gameplay HUD, below the pause canvas.
+        var root = UIFactory.CreateOverlayCanvas("WorkshopCanvas", 400, new Vector2(1200f, 800f),
+            CanvasScaler.ScreenMatchMode.MatchWidthOrHeight, receivesInput: true, matchWidthOrHeight: 0.35f);
 
-        var menu = root.AddComponent<WorkshopMenu>();
+        var menu = root.AddComponent<TraderMenu>();
         menu.stats = stats;
         menu.canTrade = canTrade;
         menu.astralProgress = new AstralOreProgress(stats, menu.CanPurchaseHere);
         menu.requestClose = requestClose;
 
-        var theme = Resources.Load<WorkshopTheme>("WorkshopTheme");
-        var hintPanel = Panel("WorkshopHint", root.transform, new Color32(23, 31, 47, 235));
+        var theme = Resources.Load<TraderTheme>("WorkshopTheme");
+        var hintPanel = UIFactory.CreateRect("WorkshopHint", root.transform);
+        UIFactory.AddImage(hintPanel, new Color32(23, 31, 47, 235));
         hintPanel.anchorMin = hintPanel.anchorMax = new Vector2(0.5f, 0.19f);
         hintPanel.sizeDelta = new Vector2(245f, 42f);
-        var label = new GameObject("HintText", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-        label.transform.SetParent(hintPanel, false);
-        Fill(label.rectTransform);
-        label.font = theme.Font;
-        label.fontSize = 21;
-        label.color = WorkshopCounter.Gold;
+        var labelRect = UIFactory.CreateRect("HintText", hintPanel);
+        UIFactory.Stretch(labelRect);
+        var label = UIFactory.AddText(labelRect, theme.Font, 21, TradingView.Gold, TextAlignmentOptions.Center);
         label.text = "E   Поговорить с гоблином";
-        label.alignment = TextAlignmentOptions.Center;
-        label.raycastTarget = false;
         menu.hint = hintPanel.gameObject;
         menu.hint.SetActive(false);
 
-        menu.overlay = Panel("Overlay", root.transform, new Color32(7, 11, 20, 218));
-        Fill(menu.overlay);
-        menu.overlay.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
+        menu.overlay = UIFactory.CreateRect("Overlay", root.transform);
+        UIFactory.AddImage(menu.overlay, new Color32(7, 11, 20, 218), raycastTarget: true);
+        UIFactory.Stretch(menu.overlay);
         var exchange = new OreExchange(stats, menu.CanPurchaseHere, menu.astralProgress);
-        menu.counter = new WorkshopCounter(menu.overlay, theme, stats, exchange,
+        menu.trading = new TradingView(menu.overlay, theme, stats, exchange,
             menu.CanPurchaseHere, menu.OpenTree, requestClose);
         menu.overlay.gameObject.SetActive(false);
         menu.OnRectTransformDimensionsChange();
         return menu;
     }
 
-    private static RectTransform Panel(string name, Transform parent, Color color)
-    {
-        var image = new GameObject(name, typeof(RectTransform)).AddComponent<UnityEngine.UI.Image>();
-        image.transform.SetParent(parent, false);
-        image.color = color;
-        image.raycastTarget = false;
-        return image.rectTransform;
-    }
-
-    private static void Fill(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-    }
-
-    private void OnRectTransformDimensionsChange() => counter?.Fit(((RectTransform)transform).rect.size);
+    private void OnRectTransformDimensionsChange() => trading?.Fit(((RectTransform)transform).rect.size);
 
     internal void SetHintVisible(bool visible)
     {
@@ -94,16 +67,16 @@ internal sealed class WorkshopMenu : MonoBehaviour
         SetHintVisible(false);
         overlay.gameObject.SetActive(true);
         stats.BlockCountsChanged += Refresh;
-        stats.CountCoinsUpdate += OnCoinsChanged;
+        stats.CoinsChanged += OnCoinsChanged;
         subscribed = true;
-        ShowCounter();
+        ShowTrading();
     }
 
     internal void Hide()
     {
         if (!subscribed) return;
         stats.BlockCountsChanged -= Refresh;
-        stats.CountCoinsUpdate -= OnCoinsChanged;
+        stats.CoinsChanged -= OnCoinsChanged;
         subscribed = false;
         if (overlay != null) overlay.gameObject.SetActive(false);
     }
@@ -119,28 +92,28 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private void Refresh()
     {
         if (astralTree != null && astralTree.isActiveAndEnabled) astralTree.Refresh();
-        else counter.Refresh();
+        else trading.Refresh();
     }
 
     internal bool TryBackFromTree()
     {
         if (!subscribed || astralTree == null || !astralTree.gameObject.activeSelf) return false;
-        ShowCounter();
+        ShowTrading();
         return true;
     }
 
-    private void ShowCounter()
+    private void ShowTrading()
     {
         if (astralTree != null) astralTree.gameObject.SetActive(false);
-        counter.Show();
+        trading.Show();
     }
 
     private void OpenTree()
     {
         if (!subscribed) return;
         if (astralTree == null)
-            astralTree = AstralSkillView.Create(overlay, astralProgress, ShowCounter);
-        counter.Hide();
+            astralTree = AstralSkillView.Create(overlay, astralProgress, ShowTrading);
+        trading.Hide();
         astralTree.gameObject.SetActive(true);
         astralTree.Refresh();
         astralTree.Focus();

@@ -8,7 +8,7 @@ internal static class BlockIcons
 
     internal static Sprite Get(BlockType type)
     {
-        int index = type.GetTextureIndex();
+        int index = ResourceCatalog.IconIndex(type);
         if (Icons[index] != null) return Icons[index];
 
         if (atlas == null) atlas = Resources.Load<Texture2D>("BlockAtlas");

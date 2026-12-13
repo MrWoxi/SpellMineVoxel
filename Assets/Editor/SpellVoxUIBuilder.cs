@@ -270,16 +270,9 @@ public static class SpellVoxUIBuilder
 
     private static GameObject CreateCanvas(string name, int sortingOrder)
     {
-        GameObject go = new(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var go = UIFactory.CreateOverlayCanvas(name, sortingOrder, new Vector2(1920, 1080),
+            CanvasScaler.ScreenMatchMode.MatchWidthOrHeight, receivesInput: true, matchWidthOrHeight: 0.5f);
         go.layer = LayerMask.NameToLayer("UI");
-        Canvas canvas = go.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = sortingOrder;
-        CanvasScaler scaler = go.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0.5f;
         return go;
     }
 
@@ -292,15 +285,11 @@ public static class SpellVoxUIBuilder
     private static TMP_Text CreateText(string name, Transform parent, string value, float size, FontStyles style, Color color,
         TextAlignmentOptions alignment, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
     {
-        GameObject go = CreateUIObject(name, parent);
-        SetRect(go.GetComponent<RectTransform>(), anchorMin, anchorMax, offsetMin, offsetMax);
-        TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
-        text.font = font;
+        var rect = (RectTransform)CreateUIObject(name, parent).transform;
+        SetRect(rect, anchorMin, anchorMax, offsetMin, offsetMax);
+        var text = UIFactory.AddText(rect, font, size, color, alignment, raycastTarget: true);
         text.text = value;
-        text.fontSize = size;
         text.fontStyle = style;
-        text.color = color;
-        text.alignment = alignment;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.overflowMode = TextOverflowModes.Overflow;
         return text;
@@ -308,27 +297,17 @@ public static class SpellVoxUIBuilder
 
     private static Image CreateImage(string name, Transform parent, Color color, Vector2 anchorMin, Vector2 anchorMax)
     {
-        GameObject go = CreateUIObject(name, parent);
-        SetRect(go.GetComponent<RectTransform>(), anchorMin, anchorMax, Vector2.zero, Vector2.zero);
-        Image image = go.AddComponent<Image>();
-        image.color = color;
-        return image;
+        var rect = (RectTransform)CreateUIObject(name, parent).transform;
+        SetRect(rect, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
+        return UIFactory.AddImage(rect, color, raycastTarget: true);
     }
 
     private static GameObject CreateUIObject(string name, Transform parent)
-    {
-        GameObject go = new(name, typeof(RectTransform));
-        go.layer = LayerMask.NameToLayer("UI");
-        go.transform.SetParent(parent, false);
-        return go;
-    }
+        => UIFactory.CreateRect(name, parent, LayerMask.NameToLayer("UI")).gameObject;
 
     private static void SetRect(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
     {
-        rect.anchorMin = anchorMin;
-        rect.anchorMax = anchorMax;
-        rect.offsetMin = offsetMin;
-        rect.offsetMax = offsetMax;
+        UIFactory.SetBounds(rect, anchorMin, anchorMax, offsetMin, offsetMax);
         rect.localScale = Vector3.one;
     }
 

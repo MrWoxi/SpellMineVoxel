@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using SpellMineVoxel.Enemies;
 using UnityEngine;
 
-public class ExplosionDestroyed : Explosion
+public class DestructionExplosion : Explosion
 {
     [SerializeField, Min(0f)] private float maximumSelfDamage = 20f;
     [SerializeField] private LayerMask selfDamageCover = 1;
@@ -28,7 +28,12 @@ public class ExplosionDestroyed : Explosion
     public override void Explode() => Explode(transform.position);
 
     // A ricochet uses the same effects and caster, but each impact is a separate blast.
-    internal void PrepareNextBounce() => exploded = false;
+    internal override bool TryExplodeForRicochet(Vector3 point)
+    {
+        Explode(point);
+        exploded = false;
+        return true;
+    }
 
     public override void Explode(Vector3 point)
     {

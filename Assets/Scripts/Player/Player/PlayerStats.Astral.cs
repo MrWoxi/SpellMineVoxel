@@ -1,16 +1,13 @@
-using System;
-using System.Collections.Generic;
-
 public partial class PlayerStats
 {
-    // Ranks belong to the live player, rather than to a workshop view.
-    private readonly Dictionary<string, int> astralRanks = new(StringComparer.Ordinal);
+    private readonly PlayerSkills skills = new();
 
-    internal int AstralRank(string id) => astralRanks.TryGetValue(id, out int rank) ? rank : 0;
+    internal int AstralRank(SkillId id) => skills.Rank(id);
 
-    internal void CommitAstralRank(string id, int rank)
+    internal void CommitAstralRank(SkillId id, int rank)
     {
-        astralRanks[id] = rank;
-        ApplyAstralStat(id, rank);
+        skills.Commit(id, rank);
+        if (AstralSkillCatalog.TryGetStatValue(id, rank, out float value))
+            ApplyAstralStat(id, value);
     }
 }

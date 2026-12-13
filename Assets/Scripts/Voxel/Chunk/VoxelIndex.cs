@@ -1,7 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using UnityEngine;
 
-public static class Index
+public static class VoxelIndex
 {
 
     const int ChunkSize = ChunkData.ChunkSize;

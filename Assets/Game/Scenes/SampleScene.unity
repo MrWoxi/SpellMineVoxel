@@ -1229,6 +1229,9 @@ GameObject:
   - component: {fileID: 421867100}
   - component: {fileID: 421867099}
   - component: {fileID: 421867102}
+  - component: {fileID: 421867105}
+  - component: {fileID: 421867104}
+  - component: {fileID: 421867103}
   m_Layer: 11
   m_Name: Player
   m_TagString: Untagged
@@ -1236,6 +1239,58 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &421867103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421867092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9fae13c112b0243ab062810a1f90bb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::HealingCubeSpawner
+  healingCubeInterval: 45
+  healingCubeMinDistance: 15
+  healingCubeMaxDistance: 25
+  healingCubeDespawnDistance: 35
+  healingCubePickupDistance: 1.5
+  healingCubeAmount: 25
+  healingCubeLightIntensity: 2
+  healingCubeLightRange: 5
+--- !u!114 &421867104
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421867092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7fb8024eeca4c0382d484c7e90fd6ac, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerInteraction
+  traderSpawnInterval: 30
+  traderMinSpawnDistance: 5
+  traderMaxSpawnDistance: 12
+  traderNearbyDistance: 20
+  traderDespawnDistance: 48
+  traderInteractionDistance: 4
+  traderLightIntensity: 0.3
+  traderLightRange: 2.8
+--- !u!114 &421867105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 421867092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 750b033440d048b188d3740b55c0e81f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SpellMineVoxel.Enemies.PlayerCombatTarget
 --- !u!114 &421867102
 MonoBehaviour:
   m_ObjectHideFlags: 0

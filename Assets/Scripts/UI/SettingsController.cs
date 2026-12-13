@@ -86,6 +86,7 @@ public class SettingsController : MonoBehaviour
     public void ChangeAudio(float _)
     {
         SettingsStorage.StoreAudio(volumeSlider.value, musicSlider.value, effectsSlider.value);
+        SettingsAudio.ApplySaved();
         RefreshValueLabels();
         ScheduleSave();
     }
@@ -108,6 +109,7 @@ public class SettingsController : MonoBehaviour
     private void ApplyDisplay()
     {
         SettingsStorage.StoreDisplay(fullscreenToggle.isOn, quality.value, resolutions[resolution.value]);
+        SettingsDisplay.ApplySaved();
         ScheduleSave();
     }
 
@@ -197,7 +199,7 @@ public class SettingsController : MonoBehaviour
     {
         if (!pendingSave)
             return;
-        PlayerPrefs.Save();
+        SettingsStorage.Save();
         pendingSave = false;
     }
 

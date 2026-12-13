@@ -403,7 +403,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 74e45c50707e7554f978b713f105ce9e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WandEffectDestroyed
+  m_EditorClassIdentifier: Assembly-CSharp::DestructionWandEffect
   mainCamera: {fileID: 0}
   muzzle: {fileID: 0}
   prefabe: {fileID: 0}

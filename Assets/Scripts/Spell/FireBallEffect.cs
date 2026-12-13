@@ -68,15 +68,13 @@ public class FireBallEffect : MonoBehaviour
         var onImpact = firstImpact;
         firstImpact = null;
         if (bouncesRemaining > 0 && caster != null && caster.Hp > 0f &&
-            explosion is ExplosionDestroyed blast && normal.sqrMagnitude > 0.5f &&
-            Vector3.Dot(incomingVelocity, normal) < -0.01f)
+            normal.sqrMagnitude > 0.5f && Vector3.Dot(incomingVelocity, normal) < -0.01f &&
+            explosion.TryExplodeForRicochet(point))
         {
             bouncesRemaining--;
             lastRicochetTime = Time.fixedTimeAsDouble;
             Vector3 reflected = Vector3.Reflect(incomingVelocity, normal);
-            blast.Explode(point);
             explosionParticles.CreateBoomParticle(point, true);
-            blast.PrepareNextBounce();
             float radius = projectileCollider.bounds.extents.x;
             body.position = surface + normal * (radius + 2f * ContactOffset);
             body.rotation = Quaternion.LookRotation(reflected);

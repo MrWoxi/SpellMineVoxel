@@ -5,6 +5,8 @@ namespace SpellMineVoxel.Enemies
     internal sealed class BomberAttack : IEnemyAttack
     {
         private float detonateAt = float.PositiveInfinity;
+        public bool TriggersOnContact => true;
+        public bool UseBodyCenter => true;
         public bool IsArmed => !float.IsPositiveInfinity(detonateAt);
 
         public bool CanAttack(EnemyAgent owner, PlayerCombatTarget target) =>
@@ -21,7 +23,7 @@ namespace SpellMineVoxel.Enemies
             return true;
         }
 
-        public bool TryDetonate(EnemyAgent owner, PlayerCombatTarget target)
+        public bool TryFinish(EnemyAgent owner, PlayerCombatTarget target)
         {
             if (!IsArmed || Time.time < detonateAt) return false;
 

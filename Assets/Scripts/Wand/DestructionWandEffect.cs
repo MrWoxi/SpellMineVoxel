@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class WandEffectDestroyed : WandEffect
+public class DestructionWandEffect : WandEffect
 {
     [SerializeField] GameObject fireBallPrefab;
     [SerializeField] float forwardOffset = 1f;
@@ -38,13 +38,13 @@ public class WandEffectDestroyed : WandEffect
             || !fireBallPrefab.TryGetComponent<Rigidbody>(out var prefabBody) || prefabBody.isKinematic
             || !fireBallPrefab.TryGetComponent<FireBallEffect>(out var prefabEffect) || !prefabEffect.enabled
             || !fireBallPrefab.TryGetComponent<SphereCollider>(out var prefabCollider)
-            || !fireBallPrefab.TryGetComponent<ExplosionDestroyed>(out _)
+            || !fireBallPrefab.TryGetComponent<DestructionExplosion>(out _)
             || !fireBallPrefab.TryGetComponent<ExplosionParticles>(out var particles)
             || particles.ParticleFirePrefab == null || particles.ParticleSmokePrefab == null
             || particles.SoundPrefab == null || !particles.SoundPrefab.TryGetComponent<AudioSource>(out _))
             return false;
 
-        // ManaUpdate listeners can synchronously call back into the wand.
+        // ManaChanged listeners can synchronously call back into the wand.
         NextLeftShotTime = Time.timeAsDouble + LeftShotInterval;
         if (!playerStats.TrySpendMana(prefabData.Cost))
         {
@@ -53,7 +53,7 @@ public class WandEffectDestroyed : WandEffect
         }
         if (!CasterAlive) return true;
 
-        int nova = playerStats.AstralRank("nova");
+        int nova = playerStats.AstralRank(SkillId.Nova);
         float radius = playerStats.RadiusAttack;
         if (nova > 0 && ++paidShotsSinceNova >= 12 - 2 * nova)
         {
@@ -62,13 +62,13 @@ public class WandEffectDestroyed : WandEffect
         }
 
         float speed = playerStats.SpeedBulletInSecond;
-        int acceleration = playerStats.AstralRank("acceleration");
+        int acceleration = playerStats.AstralRank(SkillId.Acceleration);
         float accelerationStep = acceleration > 0 ? 25f - 5f * acceleration : 0f;
-        int echoes = playerStats.AstralRank("echo");
-        int shards = 2 * playerStats.AstralRank("cluster");
-        int bounces = playerStats.AstralRank("ricochet");
-        int pairs = playerStats.AstralRank("multi");
-        int bursts = playerStats.AstralRank("burst");
+        int echoes = playerStats.AstralRank(SkillId.Echo);
+        int shards = 2 * playerStats.AstralRank(SkillId.Cluster);
+        int bounces = playerStats.AstralRank(SkillId.Ricochet);
+        int pairs = playerStats.AstralRank(SkillId.Multi);
+        int bursts = playerStats.AstralRank(SkillId.Burst);
         float projectileRadius = GetProjectileRadius(prefabCollider);
         int impactMask = prefabEffect.ImpactMask;
         Action<Vector3, Vector3, float> firstImpact = null;
@@ -130,7 +130,7 @@ public class WandEffectDestroyed : WandEffect
         data.transform.localScale *= scale;
         data.Radius = radius;
         data.Speed = speed;
-        data.GetComponent<ExplosionDestroyed>().SetCaster(playerStats);
+        data.GetComponent<DestructionExplosion>().SetCaster(playerStats);
         var effect = data.GetComponent<FireBallEffect>();
         var projectile = data.GetComponent<SphereCollider>();
         foreach (Collider ownCollider in playerStats.GetComponentsInChildren<Collider>())
@@ -177,7 +177,7 @@ public class WandEffectDestroyed : WandEffect
             // Instantiate only for the existing damage/terrain/particles path; never launch a live echo projectile.
             var data = Instantiate(prefabData, center, Quaternion.identity);
             data.Radius = radius;
-            data.GetComponent<ExplosionDestroyed>().SetCaster(playerStats);
+            data.GetComponent<DestructionExplosion>().SetCaster(playerStats);
             data.GetComponent<FireBallEffect>().ExplodeAndDestroy(center, true);
         }
     }

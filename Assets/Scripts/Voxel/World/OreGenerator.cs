@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using static WorldGenerationMath;
 
 public class OreGenerator : Singleton<OreGenerator>
 {
@@ -120,7 +121,7 @@ internal sealed class OreVeins
         for (int y = (int)firstY; y <= (int)lastY; y++)
         for (int x = firstX; x <= lastX; x++)
         {
-            int index = Index.GetIndex(x, y, z);
+            int index = VoxelIndex.GetIndex(x, y, z);
             if (blocks[index] != BlockType.Stone) continue;
             int dx = x - localX, dy = (int)(y - localY), dz = z - localZ;
             float distanceSquared = (float)dx * dx + (float)dy * dy + (float)dz * dz;
@@ -133,31 +134,9 @@ internal sealed class OreVeins
         }
     }
 
-    private static int FloorDivide(int value, int divisor) =>
-        value / divisor - (value % divisor < 0 ? 1 : 0);
-
     private static int Sample(ref uint state, int exclusiveMax)
     {
         state = unchecked(state + 0x9e3779b9u);
         return (int)(Mix(state) % (uint)exclusiveMax);
     }
-
-    // 32-bit avalanche finalizer. Unsigned arithmetic is independent of the runtime's hash seed.
-    private static uint Mix(uint value)
-    {
-        unchecked
-        {
-            value = (value ^ (value >> 16)) * 0x85ebca6bu;
-            value = (value ^ (value >> 13)) * 0xc2b2ae35u;
-            return value ^ (value >> 16);
-        }
-    }
-}
-
-[Serializable]
-public class NoiseOctaveSettings
-{
-    public FastNoiseLite.NoiseType NoiseType;
-    public float Frequency = 0.2f;
-    public float Amplitude = 1f;
 }

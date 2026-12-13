@@ -31,15 +31,10 @@ internal sealed class PlayerHudView
 
     public PlayerHudView(TMP_FontAsset font, bool hasFlight)
     {
-        root = new GameObject("SpellVoxHud", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        // Lower than the workshop and pause overlays.
+        root = UIFactory.CreateOverlayCanvas("SpellVoxHud", 50, new Vector2(1920, 1080),
+            CanvasScaler.ScreenMatchMode.Expand, receivesInput: false);
         var rect = (RectTransform)root.transform;
-        var canvas = root.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 50; // Lower than the workshop and pause overlays.
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
         var emptyTrack = Load("EmptyTrack");
         healthFill = BuildGauge(rect, "Hp", Margin, 42, 67, emptyTrack, new Color32(212, 42, 30, 255));
@@ -49,19 +44,20 @@ internal sealed class PlayerHudView
             flightFill = BuildGauge(rect, "Flight", Margin + (GaugeHeight + GaugeSpacing) * 2f, 36, 66, emptyTrack,
                 new Color32(168, 102, 235, 255));
 
-        var panel = Place("Expedition", rect, Vector2.up, Vector2.up,
+        var panel = UIFactory.CreateRect("Expedition", rect, Vector2.up, Vector2.up,
             new Vector2(Margin, -Margin - 3 * (GaugeHeight + GaugeSpacing) - 6), new Vector2(GaugeWidth, 105));
         expedition = panel.gameObject;
-        AddImage(panel, null).color = new Color32(19, 17, 31, 175);
-        AddImage(Place("Accent", panel, Vector2.up, Vector2.up, Vector2.zero, new Vector2(4, 105)), null).color = GoldText;
+        UIFactory.AddImage(panel, new Color32(19, 17, 31, 175));
+        UIFactory.AddImage(UIFactory.CreateRect("Accent", panel, Vector2.up, Vector2.up, Vector2.zero,
+            new Vector2(4, 105)), GoldText);
         status = Label(panel, "Status", 15, -5, GaugeWidth - 28, GoldText, 24, font);
         progress = Label(panel, "Progress", 15, -37, GaugeWidth - 28, Color.white, 24, font);
         bearing = Label(panel, "Core", 15, -69, GaugeWidth - 28, new Color32(150, 233, 255, 255), 24, font);
         var center = Vector2.one * .5f;
-        var reticle = Place("Aim", rect, center, center, Vector2.zero, Vector2.one * 10);
+        var reticle = UIFactory.CreateRect("Aim", rect, center, center, Vector2.zero, Vector2.one * 10);
         aim = reticle.gameObject;
-        AddImage(reticle, null).color = new Color32(20, 16, 24, 215);
-        AddImage(Place("Dot", reticle, center, center, Vector2.zero, Vector2.one * 6), null).color = Color.white;
+        UIFactory.AddImage(reticle, new Color32(20, 16, 24, 215));
+        UIFactory.AddImage(UIFactory.CreateRect("Dot", reticle, center, center, Vector2.zero, Vector2.one * 6), Color.white);
         chanceText = Label(reticle, "BreakChance", -145, -23, 300, Color.white, 24, font);
         chanceText.alignment = TextAlignmentOptions.Center;
         chanceText.text = string.Empty;
@@ -102,23 +98,11 @@ internal sealed class PlayerHudView
 
     public void SetMiningProgress(PlayerStats stats)
     {
-        if (stats.DestructionLevel >= AstralSkillCatalog.MaxMiningLevel)
-        {
-            progress.text = "Разбейте ядро фаерболом";
-            return;
-        }
-
-        AstralOreProgress.OreLine? closest = null;
-        foreach (var material in stats.NextMiningCost())
-        {
-            if (material.Owned >= material.Cost) continue;
-            if (closest is not { } current || material.Cost - material.Owned < current.Cost - current.Owned)
-                closest = material;
-        }
-
-        progress.text = closest is { } missing
-            ? $"{AstralOreProgress.OreName(missing.Ore)}   {missing.Owned} / {missing.Cost}"
-            : "Улучшите добычу у гоблина";
+        var objective = stats.NextMiningObjective();
+        progress.text = objective.TargetCore ? "Разбейте ядро фаерболом"
+            : objective.Missing is { } missing
+                ? $"{ResourceCatalog.OreName(missing.Ore)}   {missing.Owned} / {missing.Cost}"
+                : "Улучшите добычу у гоблина";
     }
 
     public void SetCoreBearing(Vector3 heading, int distance)
@@ -194,24 +178,24 @@ internal sealed class PlayerHudView
     private static UnityEngine.UI.Image BuildGauge(RectTransform parent, string key, float top, float trackTop,
         float trackHeight, Sprite emptyTrack, Color fillColor)
     {
-        var frameAt = Place(key + "Gauge", parent, Vector2.up, Vector2.up, new Vector2(Margin, -top),
+        var frameAt = UIFactory.CreateRect(key + "Gauge", parent, Vector2.up, Vector2.up, new Vector2(Margin, -top),
             new Vector2(GaugeWidth, GaugeHeight));
-        var frame = AddImage(frameAt, Load(key + "Frame"));
+        var frame = UIFactory.AddImage(frameAt, Color.white, Load(key + "Frame"));
         if (frame.sprite == null)
             frame.color = new Color32(30, 27, 24, 235);
 
         // Offsets select the recessed track in the 1770 x 140 frame, outside the emblem and bevel.
-        var trackAt = Place(key + "EmptyTrack", frameAt, Vector2.up, Vector2.up,
+        var trackAt = UIFactory.CreateRect(key + "EmptyTrack", frameAt, Vector2.up, Vector2.up,
             new Vector2(147, -trackTop) * GaugeTextureScale, new Vector2(1595, trackHeight) * GaugeTextureScale);
-        var track = AddImage(trackAt, emptyTrack);
+        var track = UIFactory.AddImage(trackAt, Color.white, emptyTrack);
         if (emptyTrack == null)
             track.color = new Color32(31, 31, 32, 255);
 
-        var fillAt = Place(key + "Fill", frameAt, Vector2.up, Vector2.up,
+        var fillAt = UIFactory.CreateRect(key + "Fill", frameAt, Vector2.up, Vector2.up,
             new Vector2(149, -(trackTop + 1)) * GaugeTextureScale,
             new Vector2(1591, trackHeight - 2) * GaugeTextureScale);
         var art = Load(key + "Fill");
-        var fill = AddImage(fillAt, art != null ? art : WhiteFillSprite());
+        var fill = UIFactory.AddImage(fillAt, Color.white, art != null ? art : WhiteFillSprite());
         if (art == null) fill.color = fillColor;
         fill.type = UnityEngine.UI.Image.Type.Filled;
         fill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
@@ -230,14 +214,14 @@ internal sealed class PlayerHudView
     }
 
     private static RectTransform TopRightRow(string name, RectTransform parent, float top)
-        => Place(name, parent, Vector2.one, Vector2.one, new Vector2(-Margin, -top),
+        => UIFactory.CreateRect(name, parent, Vector2.one, Vector2.one, new Vector2(-Margin, -top),
             new Vector2(StackWidth, RowHeight));
 
     private static void Icon(string name, RectTransform row, Sprite art)
     {
-        var rect = Place(name, row, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, 0),
+        var rect = UIFactory.CreateRect(name, row, new Vector2(0, .5f), new Vector2(0, .5f), Vector2.zero,
             Vector2.one * IconSize);
-        AddImage(rect, art).preserveAspect = true;
+        UIFactory.AddImage(rect, Color.white, art).preserveAspect = true;
     }
 
     private static TMP_Text Count(RectTransform row, string name, Color color, float size, TMP_FontAsset font)
@@ -248,14 +232,9 @@ internal sealed class PlayerHudView
     private static TMP_Text Label(RectTransform row, string name, float x, float y, float width, Color color,
         float size, TMP_FontAsset font, float height = 32f)
     {
-        var place = Place(name, row, Vector2.up, Vector2.up, new Vector2(x, y), new Vector2(width, height));
-        var text = place.gameObject.AddComponent<TextMeshProUGUI>();
-        if (font != null) text.font = font;
-        text.fontSize = size;
+        var place = UIFactory.CreateRect(name, row, Vector2.up, Vector2.up, new Vector2(x, y), new Vector2(width, height));
+        var text = UIFactory.AddText(place, font, size, color, TextAlignmentOptions.MidlineLeft);
         text.fontStyle = FontStyles.Bold;
-        text.alignment = TextAlignmentOptions.MidlineLeft;
-        text.color = color;
-        text.raycastTarget = false;
         text.textWrappingMode = TextWrappingModes.NoWrap;
         text.enableAutoSizing = true;
         text.fontSizeMin = 14;
@@ -263,26 +242,6 @@ internal sealed class PlayerHudView
         text.outlineColor = new Color32(19, 17, 16, 255);
         text.outlineWidth = .16f;
         return text;
-    }
-
-    private static RectTransform Place(string name, Transform parent, Vector2 anchor, Vector2 pivot,
-        Vector2 position, Vector2 size)
-    {
-        var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = rect.anchorMax = anchor;
-        rect.pivot = pivot;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-        return rect;
-    }
-
-    private static UnityEngine.UI.Image AddImage(RectTransform rect, Sprite sprite)
-    {
-        var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
-        image.sprite = sprite;
-        image.raycastTarget = false;
-        return image;
     }
 
     private readonly struct InventoryRow

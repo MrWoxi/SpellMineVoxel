@@ -50,7 +50,9 @@ public static class EnemyPlayChecks
             settings.FindProperty("maximumRadius").floatValue == 96 &&
             settings.FindProperty("offscreenDespawnRadius").floatValue >= 96 &&
             settings.FindProperty("spawnInterval").floatValue == 10 &&
-            settings.FindProperty("player").objectReferenceValue != null && order.arraySize == 3 &&
+            settings.FindProperty("player").objectReferenceValue is PlayerStats player &&
+            player.GetComponent<PlayerCombatTarget>() != null && player.GetComponent<PlayerCombat>() != null &&
+            order.arraySize == 3 &&
             order.GetArrayElementAtIndex(0).objectReferenceValue == Prefab("Swordsman") &&
             order.GetArrayElementAtIndex(1).objectReferenceValue == Prefab("Bomber") &&
             order.GetArrayElementAtIndex(2).objectReferenceValue == Prefab("Archer"), "SampleScene references or limit");
@@ -100,10 +102,14 @@ public static class EnemyPlayChecks
         EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
     }
 
-    // Both fixtures start on the surface. Simulate a mature session without changing inventory.
+    // Both fixtures start on the surface. Earn the population allowance through normal mining rewards.
     private static void ConfigureSurfaceTest(SerializedObject config, PlayerStats stats)
     {
-        typeof(PlayerStats).GetProperty(nameof(PlayerStats.TotalBlocksMined)).SetValue(stats, 10000L);
+        const System.Reflection.BindingFlags methods =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(PlayerStats).GetMethod("AddMinedBlocks", methods)
+            .Invoke(stats, new object[] { new Dictionary<BlockType, int> { [BlockType.Stone] = 10000 }, 0f });
+        Require(stats.TotalBlocksMined >= 10000, "Surface encounter mining setup failed");
         config.FindProperty("floorMultipliers").GetArrayElementAtIndex(0).floatValue = 1;
     }
 
@@ -153,14 +159,14 @@ public static class EnemyPlayChecks
             yield return null;
         }
 
-        Require(ChunkManager.Main != null && ChunkManager.Main.ChunksGameObject.Count > 0,
+        Require(ChunkManager.Main != null && ChunkManager.Main.ChunkObjectCount > 0,
             "The mine did not generate any chunks");
         Debug.Log($"PASS generated SampleScene: {types.Count} enemy types, peak {peak}, approach {largestApproach:F1} m");
 
         // Isolate a downward shot from incoming attacks in the actual player rig.
         encounter.enabled = false;
         yield return null;
-        var wand = stats.GetComponentInChildren<WandEffectDestroyed>();
+        var wand = stats.GetComponentInChildren<DestructionWandEffect>();
         var playerCamera = stats.GetComponentInChildren<Camera>();
         var combat = stats.GetComponent<PlayerCombat>();
         var oldWorld = ChunkManager.Main;
@@ -168,14 +174,10 @@ public static class EnemyPlayChecks
         bool fixedSeed = new SerializedObject(TerrainGenerator.Main.GetComponent<OreGenerator>())
             .FindProperty("useFixedWorldSeed").boolValue;
         stats.MoveSpeedMultiplier = 1.2f;
-        const System.Reflection.BindingFlags playerMethods =
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        typeof(PlayerStats).GetMethod("AddMinedBlocks", playerMethods)
-            .Invoke(stats, new object[] { new Dictionary<BlockType, int> { [BlockType.Stone] = 5, [BlockType.Coal] = 2 }, 0f });
+        stats.AddMinedBlocks(new Dictionary<BlockType, int> { [BlockType.Stone] = 5, [BlockType.Coal] = 2 }, 0f);
         Require(stats.GetBlockCount(BlockType.Stone) > 0 && stats.GetBlockCount(BlockType.Coal) > 0,
             "Missing blocks in death fixture");
-        typeof(PlayerStats).GetMethod("CommitAstralRank", playerMethods)
-            .Invoke(stats, new object[] { "core", 1 });
+        stats.CommitAstralRank(SkillId.Core, 1);
         Require(stats.DestructionLevel == 1, "Missing mining upgrade in death fixture");
         var settings = new SerializedObject(combat);
         Require(settings.FindProperty("hurtSound").objectReferenceValue is AudioClip &&
@@ -244,7 +246,7 @@ public static class EnemyPlayChecks
             Require(fresh.GetBlockCount(type) == 0, "Inventory survived death: " + type);
         Require(fresh.GetComponent<PlayerController>().isActiveAndEnabled &&
             fresh.GetComponent<PlayerWandInput>().isActiveAndEnabled &&
-            fresh.GetComponentInChildren<WandEffectDestroyed>().CanUseLeft(), "New player input is blocked");
+            fresh.GetComponentInChildren<DestructionWandEffect>().CanUseLeft(), "New player input is blocked");
         Debug.Log("PASS self-kill, fresh world, reset inventory, upgrades, health, mana and controls");
     }
 
@@ -295,9 +297,9 @@ public static class EnemyPlayChecks
             "Bomber must use its own ember mesh without replacing the player fireball");
         Require(nested.GetComponent<BomberExplosion>() && nested.GetComponent<ExplosionParticles>() &&
             nested.GetComponent<FireBallData>() && !nested.GetComponent<Rigidbody>() && !nested.GetComponent<Collider>() &&
-            !bomber.GetComponentInChildren<ExplosionDestroyed>(true) &&
+            !bomber.GetComponentInChildren<DestructionExplosion>(true) &&
             new SerializedObject(nested).FindProperty("manualDetonation").boolValue, "Unsafe bomber components");
-        Require(original.GetComponent<ExplosionDestroyed>() && original.GetComponent<Rigidbody>() &&
+        Require(original.GetComponent<DestructionExplosion>() && original.GetComponent<Rigidbody>() &&
             original.GetComponent<Collider>() && !new SerializedObject(original.GetComponent<FireBallEffect>())
                 .FindProperty("manualDetonation").boolValue, "Player fireball was modified");
         Debug.Log("PASS shared FireBall prefab, separate damage and mining components");
@@ -473,21 +475,17 @@ public static class EnemyPlayChecks
         var spawnerSettings = new SerializedObject(spawner);
         spawnerSettings.FindProperty("chunkManager").objectReferenceValue = world;
         spawnerSettings.ApplyModifiedPropertiesWithoutUndo();
-        var worldSettings = new SerializedObject(world);
-        worldSettings.FindProperty("chunkSpawner").objectReferenceValue = spawner;
-        worldSettings.ApplyModifiedPropertiesWithoutUndo();
         ChunkRendererAsync Chunk(int x, params int[] localX)
         {
             var root = new GameObject("Blast chunk " + x);
             root.transform.SetParent(world.transform);
             var origin = new Vector3Int(x, 0, 0);
             root.transform.position = origin;
-            var blocks = new BlockType[ChunkData.CountBloks];
-            foreach (int blockX in localX) blocks[Index.GetIndex(new Vector3Int(blockX, 0, 4))] = BlockType.Stone;
+            var blocks = new BlockType[ChunkData.BlockCount];
+            foreach (int blockX in localX) blocks[VoxelIndex.GetIndex(new Vector3Int(blockX, 0, 4))] = BlockType.Stone;
             var chunk = root.AddComponent<ChunkRendererAsync>();
             chunk.chunkData = new ChunkData(blocks, origin);
-            world.ChunksData.Add(origin, chunk.chunkData);
-            world.ChunksGameObject.Add(origin, root);
+            world.RegisterChunk(chunk);
             return chunk;
         }
 
@@ -501,7 +499,7 @@ public static class EnemyPlayChecks
 
         int miningEvents = 0;
         world.BlocksMined += _ => miningEvents++;
-        world.DestroedBlocks += _ => miningEvents++;
+        world.BlocksDestroyed += _ => miningEvents++;
         Transform player = stats.transform;
         Vector3 start = player.position;
         player.position = new Vector3(31.5f, 0.9f, 0.8f);
@@ -512,21 +510,22 @@ public static class EnemyPlayChecks
         float until = Time.time + 5;
         while (left.GetComponent<MeshCollider>().enabled && Time.time < until) yield return null;
         Require(bomb == null && !left.GetComponent<MeshCollider>().enabled &&
-            right.chunkData.Blocks[Index.GetIndex(new Vector3Int(0, 0, 4))] == BlockType.Air &&
-            right.chunkData.Blocks[Index.GetIndex(new Vector3Int(3, 0, 4))] == BlockType.Stone,
+            right.chunkData.Blocks[VoxelIndex.GetIndex(new Vector3Int(0, 0, 4))] == BlockType.Air &&
+            right.chunkData.Blocks[VoxelIndex.GetIndex(new Vector3Int(3, 0, 4))] == BlockType.Stone,
             "The blast should remove nearby voxels across the chunk boundary and spare distant voxels");
-        Require(stats.Hp < stats.MaxHp && miningEvents == 0 && world.ChunksGameObject.Count == 2,
+        Require(stats.Hp < stats.MaxHp && miningEvents == 0 && world.ChunkObjectCount == 2,
             "The explosion must still hit the player without paying for ore or loading chunks");
+        int stoneBefore = stats.GetBlockCount(BlockType.Stone);
         var deposit = right.chunkData;
-        deposit.Blocks[Index.GetIndex(8, 8, 8)] = BlockType.Copper;
-        deposit.Blocks[Index.GetIndex(9, 8, 8)] = BlockType.Gold;
-        deposit.Blocks[Index.GetIndex(8, 9, 8)] = BlockType.Stone;
+        deposit.Blocks[VoxelIndex.GetIndex(8, 8, 8)] = BlockType.Copper;
+        deposit.Blocks[VoxelIndex.GetIndex(9, 8, 8)] = BlockType.Gold;
+        deposit.Blocks[VoxelIndex.GetIndex(8, 9, 8)] = BlockType.Stone;
         deposit.ActiveBlockCount += 3;
         var mining = world.DestroyBlocksInChunks(2f, new Vector3(40.5f, 8.5f, 8.5f), 0);
         while (!mining.IsCompleted) yield return null;
         mining.GetAwaiter().GetResult();
         Require(stats.GetBlockCount(BlockType.Copper) == 1 && stats.GetBlockCount(BlockType.Gold) == 1 &&
-            stats.GetBlockCount(BlockType.Stone) == 1, "Mining did not populate the inventory before death");
+            stats.GetBlockCount(BlockType.Stone) == stoneBefore + 1, "Mining did not populate the inventory before death");
         Object.Destroy(world.gameObject);
         player.position = start;
         stats.Hp = stats.MaxHp;
@@ -632,6 +631,8 @@ public static class EnemyPlayChecks
         Vector3 eye = cameraObject.transform.localPosition;
         cameraObject.transform.localRotation = Quaternion.Euler(0, 90, 0);
         var camera = cameraObject.AddComponent<Camera>();
+        player.AddComponent<PlayerCombatTarget>();
+        player.AddComponent<PlayerCombat>();
         var host = new GameObject("Encounter");
         host.SetActive(false);
         var encounter = host.AddComponent<EnemyEncounter>();
@@ -812,7 +813,7 @@ public static class EnemyPlayChecks
         stats.SumCoins = 37;
         stats.MoveSpeedMultiplier = 1.2f;
         int deaths = 0;
-        stats.IsDied += () => deaths++;
+        stats.Died += () => deaths++;
         player.transform.position += Vector3.right * 2;
         factory.Spawn(archer, At(6));
         stats.Hp = 1;

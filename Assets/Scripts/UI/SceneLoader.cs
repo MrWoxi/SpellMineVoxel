@@ -14,7 +14,7 @@ public static class SceneLoader
         if (string.IsNullOrWhiteSpace(sceneName) || sceneName == LoadingScene)
             return;
 
-        Time.timeScale = 1f;
+        GameStateController.BeginLoading();
         TargetScene = sceneName;
         SceneManager.LoadScene(LoadingScene);
     }

@@ -57,8 +57,8 @@ flowchart LR
     Terrain --> Ore["OreGenerator / OreVeins"]
     Spawn --> World["ChunkManager"]
     Spawn --> Renderer["ChunkRendererAsync"]
-    Input["PlayerWandInput"] --> Wand["WandAnimator / WandEffectDestroyed"]
-    Wand --> Ball["FireBallEffect / ExplosionDestroyed"]
+    Input["PlayerWandInput"] --> Wand["WandAnimator / DestructionWandEffect"]
+    Wand --> Ball["FireBallEffect / DestructionExplosion"]
     Ball --> World
     World --> Renderer
     World -->|BlocksMined| Stats["PlayerStats"]
@@ -80,7 +80,7 @@ flowchart LR
 | [Voxel/World](Assets/Scripts/Voxel/World) и [Voxel/Chunk](Assets/Scripts/Voxel/Chunk) | `TerrainGenerator.GenerateChunkData` готовит рельеф и применяет снимок настроек жил. `ChunkSpawner` регистрирует данные и объекты чанков. `ChunkRendererAsync.DeleteBlocksAsync` возвращает фактические результаты удаления. `ChunkManager.BlocksMined` публикует объединённые количества как `IReadOnlyDictionary<BlockType, int>`. |
 | [BlockType.cs](Assets/Scripts/Voxel/Blocks/BlockType.cs) | Идентификаторы материала и цвета HUD/меша. Числовые значения перечисления хранятся в Unity-ассетах, поэтому добавление или переименование требует проверить сохранённые ссылки и данные. |
 | [PlayerStats.cs](Assets/Scripts/Player/Player/PlayerStats.cs) | Источник истины для запасов, монет и характеристик. Чтение через `GetBlockCount` и `SumCoins`. Продажа и покупка проходят через операции модели, затем обновляются подписчики. Прежний суммарный сигнал `DestroedBlocks` остаётся в коде. Материалы начисляются через `BlocksMined`. |
-| [PlayerWandInput.cs](Assets/Scripts/Player/PlayerWandInput.cs), [Wand](Assets/Scripts/Wand), [Spell](Assets/Scripts/Spell) | PlayerWandInput запускает анимацию жезла и после задержки fireballCastDelay вызывает WandEffect.TryEffectLeft(). `FireBallEffect` вызывает компонент `Explosion` из префаба. В разрушающем варианте `ExplosionDestroyed` вызывает `DestroyBlocksInChunks`. |
+| [PlayerWandInput.cs](Assets/Scripts/Player/PlayerWandInput.cs), [Wand](Assets/Scripts/Wand), [Spell](Assets/Scripts/Spell) | PlayerWandInput запускает анимацию жезла и после задержки fireballCastDelay вызывает WandEffect.TryEffectLeft(). `FireBallEffect` вызывает компонент `Explosion` из префаба. В разрушающем варианте `DestructionExplosion` вызывает `DestroyBlocksInChunks`. |
 | [PlayerUI.cs](Assets/Scripts/Player/Player/PlayerUI.cs) и [PlayerHudView.cs](Assets/Scripts/Player/Player/PlayerHudView.cs) | `PlayerUI` подписывается на события игрока и обновляет шкалы и счётчики `PlayerHudView`. |
 | [WorkshopMenu.cs](Assets/Scripts/UI/WorkshopMenu.cs) и [Workshop.cs](Assets/Scripts/Player/Player/Workshop.cs) | Мастерская показывает цены и открывает `AstralSkillView`. `Workshop.TrySell` проверяет дистанцию и использует свою цену за единицу. |
 | [AstralSkillCatalog.cs](Assets/Scripts/UI/AstralSkillCatalog.cs) и [AstralOreProgress.cs](Assets/Scripts/UI/AstralOreProgress.cs) | Каталог задаёт навыки, ранги и зависимости. `AstralOreProgress` определяет цену следующего ранга и проводит покупку, а `PlayerStats` хранит результат в модели сессии. |

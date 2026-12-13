@@ -364,8 +364,7 @@ internal static class SpellVoxSettingsUI
     {
         var image = Image(rect, background.a == 0f ? Color.clear : Color.white, rounded);
         image.raycastTarget = true;
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
+        var button = UIFactory.AddButton(rect, image);
         var colors = Feedback();
         colors.normalColor = background;
         colors.highlightedColor = Color.Lerp(background, Paper, .24f);
@@ -417,39 +416,26 @@ internal static class SpellVoxSettingsUI
 
     private static RectTransform Rect(string name, Transform parent, float l, float b, float r, float t)
     {
-        var go = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
-        var rect = (RectTransform)go.transform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = new Vector2(l, b);
-        rect.anchorMax = new Vector2(r, t);
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
+        var rect = UIFactory.CreateRect(name, parent, parent.gameObject.layer);
+        UIFactory.SetBounds(rect, new Vector2(l, b), new Vector2(r, t), Vector2.zero, Vector2.zero);
         return rect;
     }
 
     private static Image Image(RectTransform rect, Color color, Sprite sprite = null)
     {
-        var image = rect.gameObject.AddComponent<Image>();
-        image.color = color;
-        image.sprite = sprite;
+        var image = UIFactory.AddImage(rect, color, sprite);
         image.type = sprite != null && sprite.border != Vector4.zero ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-        image.raycastTarget = false;
         return image;
     }
 
     private static TMP_Text Label(TMP_FontAsset font, RectTransform rect, string text, float size,
         Color color, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
     {
-        var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        label.font = font;
+        var label = UIFactory.AddText(rect, font, size, color, alignment);
         label.text = text;
-        label.color = color;
-        label.alignment = alignment;
-        label.fontSize = size;
         label.enableAutoSizing = true;
         label.fontSizeMin = 14f;
         label.fontSizeMax = size;
-        label.raycastTarget = false;
         label.fontSharedMaterial = font.material;
         return label;
     }

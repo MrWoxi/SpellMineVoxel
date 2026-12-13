@@ -102,11 +102,13 @@ namespace SpellMineVoxel.Enemies
             }
 
             Target = player.GetComponent<PlayerCombatTarget>();
-            if (Target == null) Target = player.gameObject.AddComponent<PlayerCombatTarget>();
+            if (Target == null)
+            {
+                Debug.LogError("Assign PlayerCombatTarget to the player in EnemyEncounter.", this);
+                enabled = false;
+                return;
+            }
             if (playerCamera == null) playerCamera = player.GetComponentInChildren<Camera>();
-            var playerCombat = player.GetComponent<PlayerCombat>();
-            if (playerCombat == null) playerCombat = player.gameObject.AddComponent<PlayerCombat>();
-            playerCombat.Initialize(Target, player);
 
             var paths = gameObject.AddComponent<EnemyPathService>();
             paths.Initialize(worldMask);
@@ -119,7 +121,7 @@ namespace SpellMineVoxel.Enemies
         private void OnEnable()
         {
             if (Factory == null) return;
-            player.IsDied += Factory.Clear;
+            player.Died += Factory.Clear;
             ResetSpawnSchedule();
         }
 
@@ -228,7 +230,7 @@ namespace SpellMineVoxel.Enemies
 
         private void OnDisable()
         {
-            if (player != null && Factory != null) player.IsDied -= Factory.Clear;
+            if (player != null && Factory != null) player.Died -= Factory.Clear;
             Factory?.Clear();
         }
     }

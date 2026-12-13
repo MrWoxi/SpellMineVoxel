@@ -33,16 +33,6 @@ internal sealed class AstralOreProgress
         }
     }
 
-    internal readonly struct OreLine
-    {
-        internal readonly BlockType Ore;
-        internal readonly int Cost;
-        internal readonly int Owned;
-
-        internal OreLine(BlockType ore, int cost, int owned)
-            => (Ore, Cost, Owned) = (ore, cost, owned);
-    }
-
     // Each skill has a fixed recipe family. The first two ores are the branch's base;
     // the third arrives as the skill advances, and Luminite is final-rank only.
     private readonly struct Recipe
@@ -70,7 +60,7 @@ internal sealed class AstralOreProgress
     internal bool IsLocked(int index)
     {
         int parent = Skills[index].Parent;
-        return parent >= 0 && Skills[parent].Id != AstralSkillCatalog.MiningLevelId && Rank(parent) == 0;
+        return parent >= 0 && Skills[parent].Id != SkillId.Core && Rank(parent) == 0;
     }
 
     internal int OwnedOre(BlockType ore) => stats != null ? stats.GetBlockCount(ore) : 0;
@@ -84,7 +74,7 @@ internal sealed class AstralOreProgress
         if (currentRank >= skill.Max)
             return new Offer(State.Maxed, Array.Empty<OreLine>(), 0, ownedCoins);
 
-        if (skill.Id == AstralSkillCatalog.MiningLevelId)
+        if (skill.Id == SkillId.Core)
             return PriceOffer(stats.NextMiningCost(), 0, ownedCoins);
 
         Recipe recipe = RecipeFor(skill.Id);
@@ -148,24 +138,6 @@ internal sealed class AstralOreProgress
         return stats.TrySpendResources(offer.CoinCost, payment, () => stats.CommitAstralRank(id, nextRank));
     }
 
-    internal static string OreName(BlockType ore) => ore switch
-    {
-        Stone => "Камень",
-        BlockType.Coal => "Уголь",
-        BlockType.Copper => "Медь",
-        BlockType.Tin => "Олово",
-        BlockType.Iron => "Железо",
-        Silver => "Серебро",
-        Gold => "Золото",
-        Mithril => "Мифрил",
-        Orichalcum => "Орихалк",
-        Chlorophyte => "Хлорофит",
-        Adamantine => "Адамантин",
-        Demonite => "Демонит",
-        Luminite => "Люминит",
-        _ => ore.ToString(),
-    };
-
     private OreLine Price(BlockType ore, int cost) => new OreLine(ore, cost, OwnedOre(ore));
 
     private static int Depth(int index)
@@ -176,28 +148,28 @@ internal sealed class AstralOreProgress
         return depth;
     }
 
-    private static Recipe RecipeFor(string id) => id switch
+    private static Recipe RecipeFor(SkillId id) => id switch
     {
-        "radius"       => new Recipe(Coal,    8, Copper,     3, Gold,          2,  7),
-        "echo"         => new Recipe(Copper, 13, Silver,     3, Mithril,       2, 15),
-        "cluster"      => new Recipe(Iron,   11, Gold,       4, Adamantine,    3, 21),
-        "acceleration" => new Recipe(Tin,    14, Silver,     5, Orichalcum,    2, 17),
-        "nova"         => new Recipe(Gold,   12, Mithril,     6, Demonite,      3, 38),
-        "speed"        => new Recipe(Copper,  6, Tin,        2, Mithril,       2,  6),
-        "rate"         => new Recipe(Iron,   12, Silver,     4, Adamantine,    2, 16),
-        "ricochet"     => new Recipe(Copper, 14, Iron,       6, Orichalcum,    3, 18),
-        "multi"        => new Recipe(Silver, 15, Mithril,     5, Chlorophyte,   3, 34),
-        "burst"        => new Recipe(Gold,   14, Orichalcum,  6, Demonite,      2, 40),
-        "luck"         => new Recipe(Coal,    5, Copper,     3, Silver,        2,  5),
-        "alchemy"      => new Recipe(Copper, 12, Gold,       3, Chlorophyte,   2, 19),
-        "jackpot"      => new Recipe(Silver, 10, Gold,       5, Demonite,      2, 25),
-        "stamina"      => new Recipe(Tin,     6, Iron,       3, Silver,        2,  8),
-        "recovery"     => new Recipe(Tin,    11, Iron,       4, Chlorophyte,   2, 13),
-        "walk"         => new Recipe(Copper, 10, Silver,     3, Mithril,       2, 12),
-        "health"       => new Recipe(Iron,   20, Gold,       7, Adamantine,    3, 31),
-        "mana"         => new Recipe(Silver, 15, Mithril,     5, Demonite,      2, 36),
-        "regen"        => new Recipe(Silver, 16, Orichalcum,  5, Chlorophyte,   3, 33),
-        "flight"       => new Recipe(Iron,   19, Mithril,     7, Demonite,      3, 39),
+        SkillId.Radius       => new Recipe(Coal,    8, Copper,     3, Gold,          2,  7),
+        SkillId.Echo         => new Recipe(Copper, 13, Silver,     3, Mithril,       2, 15),
+        SkillId.Cluster      => new Recipe(Iron,   11, Gold,       4, Adamantine,    3, 21),
+        SkillId.Acceleration => new Recipe(Tin,    14, Silver,     5, Orichalcum,    2, 17),
+        SkillId.Nova         => new Recipe(Gold,   12, Mithril,     6, Demonite,      3, 38),
+        SkillId.Speed        => new Recipe(Copper,  6, Tin,        2, Mithril,       2,  6),
+        SkillId.Rate         => new Recipe(Iron,   12, Silver,     4, Adamantine,    2, 16),
+        SkillId.Ricochet     => new Recipe(Copper, 14, Iron,       6, Orichalcum,    3, 18),
+        SkillId.Multi        => new Recipe(Silver, 15, Mithril,     5, Chlorophyte,   3, 34),
+        SkillId.Burst        => new Recipe(Gold,   14, Orichalcum,  6, Demonite,      2, 40),
+        SkillId.Luck         => new Recipe(Coal,    5, Copper,     3, Silver,        2,  5),
+        SkillId.Alchemy      => new Recipe(Copper, 12, Gold,       3, Chlorophyte,   2, 19),
+        SkillId.Jackpot      => new Recipe(Silver, 10, Gold,       5, Demonite,      2, 25),
+        SkillId.Stamina      => new Recipe(Tin,     6, Iron,       3, Silver,        2,  8),
+        SkillId.Recovery     => new Recipe(Tin,    11, Iron,       4, Chlorophyte,   2, 13),
+        SkillId.Walk         => new Recipe(Copper, 10, Silver,     3, Mithril,       2, 12),
+        SkillId.Health       => new Recipe(Iron,   20, Gold,       7, Adamantine,    3, 31),
+        SkillId.Mana         => new Recipe(Silver, 15, Mithril,     5, Demonite,      2, 36),
+        SkillId.Regen        => new Recipe(Silver, 16, Orichalcum,  5, Chlorophyte,   3, 33),
+        SkillId.Flight       => new Recipe(Iron,   19, Mithril,     7, Demonite,      3, 39),
         _ => throw new InvalidOperationException($"Missing ore recipe for skill '{id}'."),
     };
 }

@@ -5,6 +5,7 @@ namespace SpellMineVoxel.Enemies
     public sealed class ArrowEnemyAttack : IEnemyAttack
     {
         private readonly EnemyProjectilePool arrows;
+        public float StandOffDistance => 2.8f;
         public ArrowEnemyAttack(EnemyProjectilePool arrows) => this.arrows = arrows;
 
         private static bool TryAim(EnemyAgent owner, PlayerCombatTarget target, Vector3 gravity,

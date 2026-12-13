@@ -3,15 +3,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
-using static Index;
+using static VoxelIndex;
 using static BlockTypeExtensions;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider))]
 public class ChunkRendererAsync : MonoBehaviour
 {
-    internal static readonly int WorkerCount = Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
-    private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim(WorkerCount);
-    private readonly SemaphoreSlim chunkOperations = new SemaphoreSlim(1);
-
     [NonSerialized]
     public ChunkData chunkData = new ChunkData();
 
@@ -24,7 +20,7 @@ public class ChunkRendererAsync : MonoBehaviour
     private MeshFilter meshFilter;
     private MeshRenderer meshRenderer;
     private MeshCollider meshCollider;
-    private ChunkManager parentChunks;
+    private IChunkLookup parentChunks;
 
 
     // Статические направления (без аллокаций)
@@ -40,7 +36,7 @@ public class ChunkRendererAsync : MonoBehaviour
         meshFilter = GetComponent<MeshFilter>();
         meshRenderer = GetComponent<MeshRenderer>();
         meshCollider = GetComponent<MeshCollider>();
-        parentChunks = GetComponentInParent<ChunkManager>();
+        parentChunks = GetComponentInParent<IChunkLookup>();
         DisableChunk();
     }
 
@@ -52,43 +48,7 @@ public class ChunkRendererAsync : MonoBehaviour
     private BlockType[] GetNeighborBlocks(Vector3Int direction)
     {
         var origin = chunkData.ChunkPosition + direction * ChunkData.ChunkSize;
-        return parentChunks.ChunksData.TryGetValue(origin, out var neighbor)
-            ? Volatile.Read(ref neighbor.Blocks) : null;
-    }
-
-    private void CountActiveBlocks()
-    {
-        if(chunkData.ActiveBlockCount != -1) return;
-        
-
-        chunkData.ActiveBlockCount = 0;
-        for (int i = 0; i < ChunkData.CountBloks; i++)
-        {
-            if (chunkData.Blocks[i] != BlockType.Air)
-            {
-                chunkData.ActiveBlockCount++;
-            }
-        }
-
-    }
-
-    
-
-    private T EditBlocks<T>(Func<BlockType[], (T result, bool changed)> edit)
-    {
-        lock (chunkData)
-        {
-            CountActiveBlocks();
-            // Mesh workers can keep reading the previous array after an edit is published.
-            var blocks = (BlockType[])chunkData.Blocks.Clone();
-            var (result, changed) = edit(blocks);
-            if (changed)
-            {
-                chunkData.UpdateSolidFaces(blocks);
-                Volatile.Write(ref chunkData.Blocks, blocks);
-            }
-            return result;
-        }
+        return parentChunks?.GetBlocks(origin);
     }
 
     public Task RenderingMeshAsync()
@@ -101,20 +61,12 @@ public class ChunkRendererAsync : MonoBehaviour
     {
         while (this != null)
         {
-            await _semaphore.WaitAsync();
+            await ChunkWork.Workers.WaitAsync();
             try
             {
                 if (this == null) return;
-                BlockType[] blocks;
-                int activeBlocks;
-                lock (chunkData)
-                {
-                    CountActiveBlocks();
-                    blocks = chunkData.Blocks;
-                    activeBlocks = chunkData.ActiveBlockCount;
-                }
-
-                var directions = ChunkManager.NeighborDirections;
+                var (blocks, activeBlocks) = chunkData.Snapshot();
+                var directions = ChunkData.NeighborDirections;
                 var neighbors = new BlockType[directions.Length][];
                 for (int i = 0; i < directions.Length; i++) neighbors[i] = GetNeighborBlocks(directions[i]);
 
@@ -130,7 +82,7 @@ public class ChunkRendererAsync : MonoBehaviour
                 bool writesMesh = meshCollider.sharedMesh != null || data.Triangles?.Length > 0;
                 if (writesMesh)
                 {
-                    while (!ChunkSpawner.TryStartChunkWork())
+                    while (!ChunkWork.TryStartMainThreadWork())
                     {
                         await Awaitable.NextFrameAsync();
                         if (this == null) return;
@@ -155,7 +107,7 @@ public class ChunkRendererAsync : MonoBehaviour
             }
             finally
             {
-                _semaphore.Release();
+                ChunkWork.Workers.Release();
             }
         }
     }
@@ -189,7 +141,7 @@ public class ChunkRendererAsync : MonoBehaviour
         var verts = new List<Vector3>();
         var tris = new List<int>();
         var uvs = new List<Vector2>();
-        if (activeBlocks == ChunkData.CountBloks)
+        if (activeBlocks == ChunkData.BlockCount)
         {
             for (int face = 0; face < neighbors.Length; face++)
             {
@@ -390,96 +342,5 @@ public class ChunkRendererAsync : MonoBehaviour
         tris.Add(vertexCount - 3);
         tris.Add(vertexCount - 1);
         tris.Add(vertexCount - 2);
-    }
-    [ThreadStatic] private static System.Random breakRolls;
-
-    internal async Task<(Vector3[] positions, Vector4[] materialData, int deleted, Dictionary<BlockType, int> blockCounts)>
-        DeleteBlocksAsync(Vector3 worldHitPoint, float worldRadius, int firstY, float[] maxChances)
-    {
-        Vector3Int chunkPosition = chunkData.ChunkPosition;
-        Vector3 localHitPoint = worldHitPoint - (Vector3)chunkPosition;
-        Vector3Int centerBlocksIndex = Vector3Int.FloorToInt(localHitPoint);
-        int radius = Mathf.CeilToInt(worldRadius);
-        float sqrRadius = worldRadius * worldRadius;
-        await chunkOperations.WaitAsync();
-        await _semaphore.WaitAsync();
-        try
-        {
-            return await Task.Run(() => EditBlocks<(Vector3[], Vector4[], int, Dictionary<BlockType, int>)>(blocks =>
-            {
-                if (chunkData.ActiveBlockCount == 0)
-                    return ((Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null), false);
-
-                int minX = System.Math.Max(0, centerBlocksIndex.x - radius);
-                int maxX = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.x + radius);
-
-                int minY = System.Math.Max(0, centerBlocksIndex.y - radius);
-                int maxY = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.y + radius);
-
-                int minZ = System.Math.Max(0, centerBlocksIndex.z - radius);
-                int maxZ = System.Math.Min(ChunkData.ChunkSize - 1, centerBlocksIndex.z + radius);
-
-                if (minX > maxX || minY > maxY || minZ > maxZ)
-                    return ((Array.Empty<Vector3>(), Array.Empty<Vector4>(), 0, null), false);
-
-                int deleted = 0;
-                int capacity = (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-                var positions = new Vector3[capacity];
-                var materialData = new Vector4[capacity];
-                Dictionary<BlockType, int> blockCounts = null;
-                Vector3 blockCenterOffset = Vector3.one * 0.5f;
-                Vector3 localCenterOffset = blockCenterOffset - localHitPoint;
-                for (int z = minZ; z <= maxZ; z++)
-                {
-                    float dz = z + localCenterOffset.z;
-                    float sqrZ = dz * dz;
-                    for (int y = minY; y <= maxY; y++)
-                    {
-                        int row = chunkPosition.y + y - firstY;
-                        if ((uint)row >= maxChances.Length || maxChances[row] <= 0f) continue;
-                        float maxChance = maxChances[row];
-                        float dy = y + localCenterOffset.y;
-                        float sqrYZ = dy * dy + sqrZ;
-                        if (sqrYZ > sqrRadius) continue;
-
-                        for (int x = minX; x <= maxX; x++)
-                        {
-                            float dx = x + localCenterOffset.x;
-                            float sqrDistance = dx * dx + sqrYZ;
-                            if (!(sqrDistance <= sqrRadius)) continue;
-
-                            int index = GetIndex(x, y, z);
-                            BlockType type = blocks[index];
-                            if (type == BlockType.Air || type == BlockType.Bedrock || type == BlockType.Error)
-                                continue;
-
-                            if (maxChance < 1f)
-                            {
-                                float chance = ChunkManager.BreakChanceAtDistance(maxChance, Mathf.Sqrt(sqrDistance), worldRadius);
-                                if (chance <= 0f || (breakRolls ??= new System.Random(Guid.NewGuid().GetHashCode())).NextDouble() >= chance)
-                                    continue;
-                            }
-
-                            var worldPosition = new Vector3Int(x, y, z) + chunkPosition;
-                            positions[deleted] = (Vector3)worldPosition + blockCenterOffset;
-                            materialData[deleted] = type.GetMaterialData(worldPosition);
-                            blocks[index] = BlockType.Air;
-
-                            deleted++;
-                            blockCounts ??= new Dictionary<BlockType, int>();
-                            blockCounts.TryGetValue(type, out int count);
-                            blockCounts[type] = count + 1;
-                        }
-                    }
-                }
-                chunkData.ActiveBlockCount -= deleted;
-                return ((positions, materialData, deleted, blockCounts), deleted > 0);
-            }));
-        }
-        finally
-        {
-            _semaphore.Release();
-            chunkOperations.Release();
-        }
     }
 }

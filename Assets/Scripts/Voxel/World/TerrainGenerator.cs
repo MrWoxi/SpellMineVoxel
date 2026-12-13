@@ -23,16 +23,8 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
     [Tooltip("Strength of cave floor relief. 0 gives flat floors, 1 gives full hills, pits, and bridge fissures.")]
     private float caveReliefScale = 1f;
 
-    [Serializable]
-    public class NoiseOctaveSettings
-    {
-        public FastNoiseLite.NoiseType NoiseType;
-        public float Frequency = 0.2f;
-        public float Amplitude = 1f;
-    }
-
-    private readonly BlockType[] solidChunkVoxelData = new BlockType[ChunkData.CountBloks];
-    private readonly BlockType[] airChunkVoxelData = new BlockType[ChunkData.CountBloks];
+    private readonly BlockType[] solidChunkVoxelData = new BlockType[ChunkData.BlockCount];
+    private readonly BlockType[] airChunkVoxelData = new BlockType[ChunkData.BlockCount];
     private volatile TerrainSnapshot snapshot;
 
     protected override void Awake()
@@ -106,7 +98,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         if (terrain.HighestSurfaceHeight - bottomY <= -1f)
             return new ChunkData(airChunkVoxelData, chunkPosition, 0);
 
-        var blocks = new BlockType[ChunkData.CountBloks];
+        var blocks = new BlockType[ChunkData.BlockCount];
         // Ground covers the four blocks immediately below the sampled height.
         if (terrain.LowestSurfaceHeight - topY > 4f)
         {

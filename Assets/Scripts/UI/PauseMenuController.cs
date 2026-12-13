@@ -1,10 +1,9 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-public class PauseMenuController : MonoBehaviour
+public class PauseMenuController : MonoBehaviour, IBackHandler
 {
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private GameObject settingsPanel;
@@ -21,64 +20,41 @@ public class PauseMenuController : MonoBehaviour
 
     private SettingsController settings;
     private bool quitToDesktop;
-    private float previousTimeScale = 1f;
 
-    public bool IsPaused { get; private set; }
+    public bool IsPaused => GameStateController.Current == GameState.Pause;
 
     private void Awake()
     {
-        // The chunk spawner can deactivate the player before the pause menu initializes.
-        if (playerController == null && playerWandInput != null)
-            playerController = playerWandInput.GetComponent<PlayerController>();
-        if (playerController == null)
-            playerController = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
-
-        if (playerWandInput == null && playerController != null)
-            playerWandInput = playerController.GetComponent<PlayerWandInput>();
-        if (playerWandInput == null)
-            playerWandInput = FindAnyObjectByType<PlayerWandInput>(FindObjectsInactive.Include);
-
         settings = settingsPanel.GetComponent<SettingsController>();
         settings.BackRequested += CloseSettings;
-        Time.timeScale = 1f;
+        // Chunk loading may already have deactivated the player.
+        var movement = playerController;
+        var wand = playerWandInput;
+        if (movement == null && wand != null) movement = wand.GetComponent<PlayerController>();
+        if (movement == null) movement = FindAnyObjectByType<PlayerController>(FindObjectsInactive.Include);
+        if (wand == null && movement != null) wand = movement.GetComponent<PlayerWandInput>();
+        if (wand == null) wand = FindAnyObjectByType<PlayerWandInput>(FindObjectsInactive.Include);
+        GameStateController.InitializeGameplay(gameObject, this, movement, wand);
         SetExitDialog(false);
         pausePanel.SetActive(false);
         settingsPanel.SetActive(false);
     }
 
-    private void Update()
+    void IBackHandler.HandleBack()
     {
-        if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame)
-            return;
-
-        if (!IsPaused && playerWandInput != null && playerWandInput.ConsumeWorkshopEscape())
-            return;
-
-        if (settingsPanel.activeSelf)
+        if (!IsPaused)
+            Pause();
+        else if (settingsPanel.activeSelf)
             settings.RequestBack();
         else if (exitDialog.activeSelf)
             CancelExit();
-        else if (IsPaused)
-            Resume();
         else
-            Pause();
+            Resume();
     }
 
     public void Pause()
     {
-        if (IsPaused || (playerController != null &&
-            (!playerController.gameObject.activeInHierarchy || !playerController.CanAcceptInput)))
-            return;
-
-        if (playerWandInput != null)
-            playerWandInput.CloseWorkshop();
-
-        previousTimeScale = Time.timeScale;
-        IsPaused = true;
-        Time.timeScale = 0f;
-        SetGameplayInput(false);
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        if (!GameStateController.TryPause()) return;
         pausePanel.SetActive(true);
         settingsPanel.SetActive(false);
         SelectWithoutHighlight(resumeButton);
@@ -86,15 +62,12 @@ public class PauseMenuController : MonoBehaviour
 
     public void Resume()
     {
-        IsPaused = false;
-        Time.timeScale = previousTimeScale;
+        if (!IsPaused) return;
+        GameStateController.Resume();
         SetExitDialog(false);
         pausePanel.SetActive(false);
         settingsPanel.SetActive(false);
         EventSystem.current?.SetSelectedGameObject(null);
-        SetGameplayInput(true);
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
     }
 
     public void OpenSettings()
@@ -156,15 +129,6 @@ public class PauseMenuController : MonoBehaviour
     private void OnDestroy()
     {
         settings.BackRequested -= CloseSettings;
-        if (IsPaused && Time.timeScale == 0f)
-            Time.timeScale = previousTimeScale;
-    }
-
-    private void SetGameplayInput(bool enabled)
-    {
-        if (playerController != null)
-            playerController.enabled = enabled;
-        if (playerWandInput != null)
-            playerWandInput.enabled = enabled;
+        GameStateController.Resume();
     }
 }

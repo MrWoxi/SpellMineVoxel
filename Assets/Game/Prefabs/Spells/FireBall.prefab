@@ -298,7 +298,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: be2ec58b4ea54f74e971fbbf32efa04e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ExplosionDestroyed
+  m_EditorClassIdentifier: Assembly-CSharp::DestructionExplosion
   data: {fileID: 0}
   MainChunkManager: {fileID: 0}
 --- !u!1001 &4986461018821151568

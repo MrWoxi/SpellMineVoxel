@@ -60,9 +60,6 @@ public class PlayerController : MonoBehaviour
 
         inputActions = new InputSystem_Actions();
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-
         rb.freezeRotation = true;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.Continuous;

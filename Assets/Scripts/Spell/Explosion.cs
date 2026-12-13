@@ -17,6 +17,7 @@ public class Explosion : MonoBehaviour
     {
     }
     public virtual void Explode(Vector3 point) => Explode();
+    internal virtual bool TryExplodeForRicochet(Vector3 point) => false;
     private void OnDrawGizmosSelected()
     {
         if (data != null) Gizmos.DrawWireSphere(transform.position, data.Radius);

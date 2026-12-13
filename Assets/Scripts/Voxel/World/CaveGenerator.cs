@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static WorldGenerationMath;
 
 internal sealed class CaveGenerator
 {
@@ -327,7 +328,7 @@ internal sealed class CaveGenerator
                 }
                 int start = Math.Max(minY, Math.Max(bottom, floor) - origin.y);
                 bool checkPillar = nearPillar && Math.Abs(worldX - pillar.Value.x) <= 12;
-                int index = Index.GetIndex(x, start, z);
+                int index = VoxelIndex.GetIndex(x, start, z);
                 for (int y = start; y <= top; y++, index += ChunkSize)
                 {
                     if (blocks[index] != BlockType.Stone) continue;
@@ -440,7 +441,7 @@ internal sealed class CaveGenerator
                     int z = alongX ? across : along - originAlong;
                     for (int y = minY; y <= maxY; y++)
                     {
-                        int index = Index.GetIndex(x, y, z);
+                        int index = VoxelIndex.GetIndex(x, y, z);
                         BlockType block = blocks[index];
                         if (block != BlockType.Stone && (!entrance ||
                             (block != BlockType.Grass && block != BlockType.Ground && block != BlockType.Snow)))
@@ -540,24 +541,10 @@ internal sealed class CaveGenerator
     private static int Across(Vector3Int point, bool alongX) => alongX ? point.z : point.x;
     private static Vector3Int Offset(Vector3Int point, int x, int y, int z) =>
         new Vector3Int(point.x + x, point.y + y, point.z + z);
-    private static int FloorDivide(int value, int divisor) =>
-        value / divisor - (value % divisor < 0 ? 1 : 0);
-    private static int CeilDivide(int value, int divisor) =>
-        value / divisor + (value % divisor > 0 ? 1 : 0);
 
     private static int Next(ref uint state, int min, int max)
     {
         state = unchecked(state + 0x9e3779b9u);
         return min + (int)(Mix(state) % (uint)(max - min + 1));
-    }
-
-    private static uint Mix(uint value)
-    {
-        unchecked
-        {
-            value = (value ^ (value >> 16)) * 0x85ebca6bu;
-            value = (value ^ (value >> 13)) * 0xc2b2ae35u;
-            return value ^ (value >> 16);
-        }
     }
 }

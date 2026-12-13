@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e9a4363dc05daf43b665077561ae059, type: 3}
   m_Name: WorkshopTheme
-  m_EditorClassIdentifier: Assembly-CSharp::WorkshopTheme
+  m_EditorClassIdentifier: Assembly-CSharp::TraderTheme
   Font: {fileID: 11400000, guid: f2fdc10d5e1ef4a82a9d08ca06dfeac5, type: 2}
   Panel: {fileID: 21300000, guid: 1811d68bbfbcb491b810595584a7fd42, type: 3}
   Banner: {fileID: 21300000, guid: 42fcc800f19c14106b494e7c5a70b624, type: 3}

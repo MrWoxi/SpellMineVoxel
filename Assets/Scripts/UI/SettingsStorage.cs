@@ -39,7 +39,6 @@ public static class SettingsStorage
         PlayerPrefs.SetFloat(VolumeKey, Mathf.Clamp01(volume));
         PlayerPrefs.SetFloat(MusicKey, Mathf.Clamp01(music));
         PlayerPrefs.SetFloat(EffectsKey, Mathf.Clamp01(effects));
-        ApplyAudio();
     }
 
     public static void StoreLook(float sensitivity, bool invertY, int fieldOfView)
@@ -55,7 +54,6 @@ public static class SettingsStorage
         PlayerPrefs.SetInt(QualityKey, Mathf.Clamp(qualityLevel, 0, QualitySettings.names.Length - 1));
         PlayerPrefs.SetInt(ResolutionWidthKey, resolution.x);
         PlayerPrefs.SetInt(ResolutionHeightKey, resolution.y);
-        ApplyDisplay();
     }
 
     public static void StoreInterface(bool animateClouds, bool animateMist, bool highContrast)
@@ -65,21 +63,5 @@ public static class SettingsStorage
         PlayerPrefs.SetInt("settings.highContrast", highContrast ? 1 : 0);
     }
 
-    public static void ApplyAudio() => SettingsAudio.Apply(Volume, Music, Effects);
-
-    public static void ApplySaved()
-    {
-        ApplyAudio();
-        ApplyDisplay();
-    }
-
-    private static void ApplyDisplay()
-    {
-        int quality = Mathf.Clamp(QualityLevel, 0, QualitySettings.names.Length - 1);
-        if (QualitySettings.GetQualityLevel() != quality)
-            QualitySettings.SetQualityLevel(quality, true);
-
-        if (!Application.isEditor)
-            Screen.SetResolution(ResolutionWidth, ResolutionHeight, Fullscreen);
-    }
+    public static void Save() => PlayerPrefs.Save();
 }

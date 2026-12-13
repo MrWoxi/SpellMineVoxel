@@ -28,13 +28,13 @@ public partial class PlayerStats
     [SerializeField, Tooltip("One to four distinct materials per level. Element 0 buys level 1. Invalid recipes use the default cost.")]
     private MiningRecipe[] miningLevelRecipes = CreateDefaultMiningRecipes();
 
-    public int DestructionLevel => AstralRank(AstralSkillCatalog.MiningLevelId);
+    public int DestructionLevel => AstralRank(SkillId.Core);
 
-    internal IReadOnlyList<AstralOreProgress.OreLine> NextMiningCost()
+    internal IReadOnlyList<OreLine> NextMiningCost()
     {
         int index = DestructionLevel;
         if (index >= AstralSkillCatalog.MaxMiningLevel)
-            return Array.Empty<AstralOreProgress.OreLine>();
+            return Array.Empty<OreLine>();
 
         MiningIngredient[] ingredients = miningLevelRecipes != null && index < miningLevelRecipes.Length
             ? miningLevelRecipes[index].Ingredients
@@ -42,14 +42,28 @@ public partial class PlayerStats
         if (!IsValidMiningRecipe(ingredients))
             ingredients = DefaultMiningRecipes[index].Ingredients;
 
-        var costs = new AstralOreProgress.OreLine[ingredients.Length];
+        var costs = new OreLine[ingredients.Length];
         for (int i = 0; i < costs.Length; i++)
         {
             MiningIngredient ingredient = ingredients[i];
-            costs[i] = new AstralOreProgress.OreLine(ingredient.Material, ingredient.Amount,
+            costs[i] = new OreLine(ingredient.Material, ingredient.Amount,
                 GetBlockCount(ingredient.Material));
         }
         return costs;
+    }
+
+    internal (bool TargetCore, OreLine? Missing) NextMiningObjective()
+    {
+        if (DestructionLevel >= AstralSkillCatalog.MaxMiningLevel) return (true, null);
+
+        OreLine? closest = null;
+        foreach (var material in NextMiningCost())
+        {
+            if (material.Owned >= material.Cost) continue;
+            if (closest is not { } current || material.Cost - material.Owned < current.Cost - current.Owned)
+                closest = material;
+        }
+        return (false, closest);
     }
 
     private static bool IsValidMiningRecipe(MiningIngredient[] ingredients)

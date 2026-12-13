@@ -47,9 +47,21 @@ internal sealed class OreExchange
         }
     }
 
-    internal bool CanSell(BlockType type, int amount) =>
-        canTrade() && stats.TryGetSaleBalance(type, amount, out _);
+    internal (long Payout, bool CanSell) Quote(BlockType type, int amount)
+    {
+        long payout = (long)amount * ResourceCatalog.GetUnitPrice(type);
+        bool valid = canTrade() && stats != null && stats.isActiveAndEnabled && stats.Hp > 0f &&
+            amount > 0 && amount <= stats.GetBlockCount(type) && payout > 0 &&
+            stats.SumCoins >= 0 && stats.SumCoins + payout <= int.MaxValue;
+        return (payout, valid);
+    }
 
-    internal bool TrySell(BlockType type, int amount) =>
-        canTrade() && stats.TrySellBlocks(type, amount);
+    internal bool TrySell(BlockType type, int amount, out int earned)
+    {
+        earned = 0;
+        var quote = Quote(type, amount);
+        if (!quote.CanSell || !stats.TrySellBlocks(type, amount, (int)quote.Payout)) return false;
+        earned = (int)quote.Payout;
+        return true;
+    }
 }

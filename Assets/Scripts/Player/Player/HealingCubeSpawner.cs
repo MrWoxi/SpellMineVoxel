@@ -1,6 +1,7 @@
 using UnityEngine;
 
-public partial class PlayerStats
+[RequireComponent(typeof(PlayerStats))]
+public sealed class HealingCubeSpawner : MonoBehaviour
 {
     [Header("Healing cube")]
     [SerializeField, Min(0.1f)] private float healingCubeInterval = 45f;
@@ -12,13 +13,16 @@ public partial class PlayerStats
     [SerializeField, Min(0f)] private float healingCubeLightIntensity = 2f;
     [SerializeField, Min(0f)] private float healingCubeLightRange = 5f;
 
+    private PlayerStats player;
     private GameObject healingCube;
     private Material healingCubeMaterial;
     private double nextHealingCubeSpawn;
 
+    private void Awake() => player = GetComponent<PlayerStats>();
+
     private void LateUpdate()
     {
-        if (Time.deltaTime <= 0f || Hp <= 0f) return;
+        if (Time.deltaTime <= 0f || !player.isActiveAndEnabled || player.Hp <= 0f) return;
 
         float maxDistance = Mathf.Max(healingCubeMinDistance, healingCubeMaxDistance);
         if (healingCube != null)
@@ -26,7 +30,7 @@ public partial class PlayerStats
             float distance = Vector3.Distance(transform.position, healingCube.transform.position);
             if (distance <= Mathf.Max(0f, healingCubePickupDistance))
             {
-                Hp += Mathf.Max(0f, healingCubeAmount);
+                player.Hp += Mathf.Max(0f, healingCubeAmount);
                 RemoveHealingCube();
             }
             else if (distance > Mathf.Max(maxDistance, healingCubeDespawnDistance))

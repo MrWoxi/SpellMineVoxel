@@ -5,22 +5,20 @@ public partial class PlayerStats
 {
     internal float? AstralWalkSpeed { get; private set; }
 
-    internal void ApplyAstralStat(string id, int rank)
+    private void ApplyAstralStat(SkillId id, float value)
     {
-        if (!AstralSkillCatalog.TryGetStatValue(id, rank, out float value)) return;
-
         switch (id)
         {
-            case "health": UpgradeCapacity(ref currentHp, ref maxHp, value, HpUpdate, doNotRevive: true); break;
-            case "mana": UpgradeCapacity(ref currentMana, ref maxMana, value, ManaUpdate); break;
-            case "regen": ManaRegenPerSecond = value; break;
-            case "stamina": UpgradeCapacity(ref currentFlightStamina, ref maxFlightStamina, value, FlightStaminaUpdate); break;
-            case "recovery": FlightStaminaRegenPerSecond = value; break;
-            case "walk": AstralWalkSpeed = value; break;
-            case "flight": FlightSpeed = value; break;
-            case "radius": RadiusAttack = value; break;
-            case "speed": SpeedBulletInSecond = value; break;
-            case "rate": SpeedAttackInSecond = value; break;
+            case SkillId.Health: UpgradeCapacity(ref currentHp, ref maxHp, value, HealthChanged, doNotRevive: true); break;
+            case SkillId.Mana: UpgradeCapacity(ref currentMana, ref maxMana, value, ManaChanged); break;
+            case SkillId.Regen: ManaRegenPerSecond = value; break;
+            case SkillId.Stamina: UpgradeCapacity(ref currentFlightStamina, ref maxFlightStamina, value, FlightStaminaChanged); break;
+            case SkillId.Recovery: FlightStaminaRegenPerSecond = value; break;
+            case SkillId.Walk: AstralWalkSpeed = value; break;
+            case SkillId.Flight: FlightSpeed = value; break;
+            case SkillId.Radius: RadiusAttack = value; break;
+            case SkillId.Speed: SpeedBulletInSecond = value; break;
+            case SkillId.Rate: SpeedAttackInSecond = value; break;
         }
     }
 

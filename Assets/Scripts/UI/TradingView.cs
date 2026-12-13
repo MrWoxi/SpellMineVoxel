@@ -8,7 +8,7 @@ using Button = UnityEngine.UI.Button;
 using Image = UnityEngine.UI.Image;
 
 // Coordinates follow the same painted 1396 x 854 sheet as SpellVoxSettingsUI.
-internal sealed class WorkshopCounter
+internal sealed class TradingView
 {
     internal static readonly Color Gold = new Color32(248, 207, 130, 255);
     private static readonly Color Paper = new Color32(241, 233, 216, 255);
@@ -19,7 +19,7 @@ internal sealed class WorkshopCounter
     private static readonly Vector2 DesignSize = new(1396, 854);
     private readonly Dictionary<BlockType, (Button button, Image rim, TMP_Text title, TMP_Text count)> rows = new();
     private readonly RectTransform panel;
-    private readonly WorkshopTheme theme;
+    private readonly TraderTheme theme;
     private readonly PlayerStats stats;
     private readonly OreExchange exchange;
     private readonly Func<bool> canPurchaseHere;
@@ -29,10 +29,10 @@ internal sealed class WorkshopCounter
     private Button decrease, increase, half, surplus, sell;
     private Slider slider;
     private Image ore;
-    private BlockType selected = Workshop.OreTypes[0];
+    private BlockType selected = ResourceCatalog.OreTypes[0];
     private int stock, amount, keep;
 
-    internal WorkshopCounter(RectTransform parent, WorkshopTheme theme, PlayerStats stats, OreExchange exchange,
+    internal TradingView(RectTransform parent, TraderTheme theme, PlayerStats stats, OreExchange exchange,
         Func<bool> canPurchaseHere, Action openTree, Action close)
     {
         this.theme = theme;
@@ -60,7 +60,7 @@ internal sealed class WorkshopCounter
         panel.gameObject.SetActive(true);
         if (stats.GetBlockCount(selected) == 0)
         {
-            foreach (var type in Workshop.OreTypes)
+            foreach (var type in ResourceCatalog.OreTypes)
             {
                 if (stats.GetBlockCount(type) == 0) continue;
                 selected = type;
@@ -95,9 +95,9 @@ internal sealed class WorkshopCounter
 
         stock = stats.GetBlockCount(selected);
         keep = exchange.Reserve(selected);
-        title.text = AstralOreProgress.OreName(selected);
+        title.text = ResourceCatalog.OreName(selected);
         ore.sprite = BlockIcons.Get(selected);
-        rate.text = Workshop.GetUnitPrice(selected) + " мон. за ед.";
+        rate.text = ResourceCatalog.GetUnitPrice(selected) + " мон. за ед.";
         // Changing a slider's bounds can fire a callback before the selection is ready.
         slider.onValueChanged.RemoveListener(OnSlide);
         slider.minValue = stock > 0 ? 1 : 0;
@@ -112,20 +112,20 @@ internal sealed class WorkshopCounter
     {
         amount = stock == 0 ? 0 : Mathf.Clamp(value, 1, stock);
         int left = stock - amount;
-        long payout = (long)amount * Workshop.GetUnitPrice(selected);
+        var quote = exchange.Quote(selected, amount);
         slider.SetValueWithoutNotify(amount);
         slider.interactable = stock > 1;
         decrease.interactable = amount > 1;
         increase.interactable = amount < stock;
         half.interactable = stock > 1;
         surplus.interactable = stock > keep;
-        sell.interactable = canPurchaseHere() && exchange.CanSell(selected, amount);
+        sell.interactable = canPurchaseHere() && quote.CanSell;
         sellLabel.color = sell.interactable ? Paper : Muted;
 
         quantity.text = $"{amount} из {stock}";
         remaining.text = left.ToString();
-        proceeds.text = $"+{payout}";
-        sellLabel.text = stock > 0 ? $"Продать за {payout} мон." : "Продать";
+        proceeds.text = $"+{quote.Payout}";
+        sellLabel.text = stock > 0 ? $"Продать за {quote.Payout} мон." : "Продать";
         reserve.text = keep == 0 ? "Для ближайших улучшений эта руда не нужна"
             : $"На один навык может понадобиться до {keep} ед.";
         reserve.color = left < keep && stock > 0 ? Warning : Paper;
@@ -142,7 +142,7 @@ internal sealed class WorkshopCounter
         if (!canPurchaseHere() || !panel.gameObject.activeInHierarchy) return;
         // A sale raises both inventory and coin events before TrySell returns.
         int sold = amount;
-        if (!exchange.TrySell(selected, sold))
+        if (!exchange.TrySell(selected, sold, out int earned))
         {
             Refresh();
             feedback.text = "Обмен не состоялся. Проверьте запас и баланс.";
@@ -151,8 +151,7 @@ internal sealed class WorkshopCounter
         }
         SelectAmount(1);
         feedback.color = Gold;
-        long earned = (long)sold * Workshop.GetUnitPrice(selected);
-        feedback.text = $"{AstralOreProgress.OreName(selected)} × {sold}      Получено {earned} мон.      В рюкзаке осталось {stock} ед.";
+        feedback.text = $"{ResourceCatalog.OreName(selected)} × {sold}      Получено {earned} мон.      В рюкзаке осталось {stock} ед.";
     }
 
     private void Header(Action openTree, Action close)
@@ -182,13 +181,13 @@ internal sealed class WorkshopCounter
             Label(list, "GroupTitle", group == 0 ? "Основные руды" : "Редкие руды", 20, 6, 602, 48, 32, Gold);
             for (int i = 0; i < 6; i++)
             {
-                BlockType type = Workshop.OreTypes[group * 6 + i];
+                BlockType type = ResourceCatalog.OreTypes[group * 6 + i];
                 var slot = At(list, type.ToString(), 21 + i % 2 * 306, 60 + i / 2 * 72, 294, 64);
                 var rim = Paint(slot, Gold, theme.Rounded);
                 var button = Control(slot, "Ore_" + type, 2, 2, 290, 60, () => SelectOre(type), Ink);
                 Paint(At(slot, "Icon", 11, 10, 44, 44), Color.white, BlockIcons.Get(type));
-                var name = Label(slot, "Name", AstralOreProgress.OreName(type), 65, 2, 150, 34, 26, Paper, TextAlignmentOptions.Left);
-                Label(slot, "Price", Workshop.GetUnitPrice(type) + " мон.", 65, 32, 132, 26, 21, Muted, TextAlignmentOptions.Left);
+                var name = Label(slot, "Name", ResourceCatalog.OreName(type), 65, 2, 150, 34, 26, Paper, TextAlignmentOptions.Left);
+                Label(slot, "Price", ResourceCatalog.GetUnitPrice(type) + " мон.", 65, 32, 132, 26, 21, Muted, TextAlignmentOptions.Left);
                 var count = Label(slot, "Stock", "", 201, 5, 78, 54, 28, Paper, TextAlignmentOptions.Right);
                 rows.Add(type, (button, rim, name, count));
             }
@@ -246,8 +245,7 @@ internal sealed class WorkshopCounter
         var rect = At(parent, name, x, y, width, height);
         var image = Paint(rect, Color.white, art ?? theme.Rounded);
         image.raycastTarget = true;
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
+        var button = UIFactory.AddButton(rect, image);
         var colors = button.colors;
         colors.normalColor = color;
         colors.highlightedColor = Color.Lerp(color, Paper, .2f);
@@ -265,36 +263,24 @@ internal sealed class WorkshopCounter
     private TMP_Text Label(Transform parent, string name, string value, float x, float y, float width, float height,
         float size, Color color, TextAlignmentOptions alignment = TextAlignmentOptions.Center)
     {
-        var text = At(parent, name, x, y, width, height).gameObject.AddComponent<TextMeshProUGUI>();
-        text.font = theme.Font;
-        text.fontSize = text.fontSizeMax = size;
+        var text = UIFactory.AddText(At(parent, name, x, y, width, height), theme.Font, size, color, alignment);
+        text.fontSizeMax = size;
         text.fontSizeMin = Mathf.Min(17, size);
         text.enableAutoSizing = true;
         text.textWrappingMode = TextWrappingModes.NoWrap;
-        text.alignment = alignment;
-        text.color = color;
-        text.raycastTarget = false;
         text.text = value;
         return text;
     }
 
     private static Image Paint(RectTransform rect, Color color, Sprite sprite = null)
     {
-        var image = rect.gameObject.AddComponent<Image>();
-        image.sprite = sprite;
+        var image = UIFactory.AddImage(rect, color, sprite);
         if (sprite != null && sprite.border != Vector4.zero) image.type = Image.Type.Sliced;
-        image.color = color;
-        image.raycastTarget = false;
         return image;
     }
 
     private static RectTransform At(Transform parent, string name, float x, float y, float width, float height)
     {
-        var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-        rect.anchoredPosition = new Vector2(x, -y);
-        rect.sizeDelta = new Vector2(width, height);
-        return rect;
+        return UIFactory.TopLeftRect(parent, name, x, y, width, height);
     }
 }

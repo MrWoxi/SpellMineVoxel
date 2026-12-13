@@ -62,18 +62,20 @@ public sealed class AudioManager : MonoBehaviour
         swordStrike = Clip("Enemies/Swordman/sword_strike");
         smallExplosions = new[] { Clip("Explosions/explosion_weak_1"), Clip("Explosions/explosion_weak_2"), Clip("Explosions/explosion_medium") };
         largeExplosions = new[] { Clip("Explosions/explosion_powerful_1"), Clip("Explosions/explosion_powerful_2") };
+        SettingsAudio.VolumeChanged += ApplyVolumes;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
     private void Start()
     {
         if (Instance == this)
-            SettingsStorage.ApplyAudio();
+            SettingsAudio.ApplySaved();
     }
 
     private void OnDestroy()
     {
         if (Instance != this) return;
+        SettingsAudio.VolumeChanged -= ApplyVolumes;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         Instance = null;
     }
@@ -102,7 +104,7 @@ public sealed class AudioManager : MonoBehaviour
         }
     }
 
-    internal void ApplyVolumes(float musicLevel, float effectsLevel)
+    private void ApplyVolumes(float musicLevel, float effectsLevel)
     {
         if (mixer != null)
         {

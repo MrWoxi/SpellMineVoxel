@@ -3,15 +3,9 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
-public class ChunkSpawner : Singleton<ChunkSpawner>
+public class ChunkSpawner : Singleton<ChunkSpawner>, IChunkPresentation
 {
     const int GenerationBatchSize = 64;
-    const int ChunkOperationsPerFrame = 8;
-    const double ChunkWorkSecondsPerFrame = .003;
-
-    static int workFrame = -1;
-    static int workCount;
-    static double workStart;
 
     [SerializeField] int ChunkViewRadiusY = 10;
     [SerializeField] int ChunkViewRadiusXZ = 4;
@@ -41,23 +35,6 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
         Streaming
     }
 
-    internal static bool TryStartChunkWork()
-    {
-        int frame = Time.frameCount;
-        double now = Time.realtimeSinceStartupAsDouble;
-        if (workFrame != frame)
-        {
-            workFrame = frame;
-            workCount = 0;
-            workStart = now;
-        }
-
-        if (workCount >= ChunkOperationsPerFrame ||
-            (workCount > 0 && now - workStart >= ChunkWorkSecondsPerFrame)) return false;
-        workCount++;
-        return true;
-    }
-
     protected override void Awake()
     {
         base.Awake();
@@ -70,7 +47,7 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
     private void FixedUpdate()
     {
         if (!IsWorldReady || pendingCrossing.HasValue || playerBody == null) return;
-        var next = ChunkOrigin(playerBody.position + playerBody.linearVelocity * Time.fixedDeltaTime);
+        var next = ChunkData.Origin(playerBody.position + playerBody.linearVelocity * Time.fixedDeltaTime);
         if (readyChunks.Contains(next)) return;
         savedVelocity = playerBody.linearVelocity;
         pendingCrossing = next;
@@ -80,7 +57,7 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
     private async void Update()
     {
         if (player == null || failed) return;
-        var center = ChunkOrigin(player.transform.position);
+        var center = ChunkData.Origin(player.transform.position);
         if (IsWorldReady) UpdateVisibility(center);
         if (spawning) return;
         if (IsWorldReady && !pendingCrossing.HasValue && streamedCenter == center) return;
@@ -90,14 +67,7 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
             if (rebuildRequested)
             {
                 rebuildRequested = false;
-                foreach (var chunk in chunkManager.ChunksGameObject.Values)
-                {
-                    chunk.SetActive(false);
-                    Destroy(chunk);
-                }
-                chunkManager.ChunksData.Clear();
-                chunkManager.ChunksGameObject.Clear();
-                chunkManager.ChunksIsActive.Clear();
+                chunkManager.ClearChunks();
                 terrainGenerator.UpdateNoise();
                 streamedCenter = null;
                 visibleBounds = null;
@@ -106,24 +76,13 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
 
             if (!IsWorldReady)
             {
-                // Spawn at the centre of a voxel rather than a seam between four colliders.
-                var start = new Vector3(Mathf.Floor(entry.x) + .5f, 0, Mathf.Floor(entry.z) + .5f);
-                start.y = terrainGenerator.GetSurfaceHeight(start.x, start.z);
-                var startCenter = ChunkOrigin(start);
+                var start = PlayerSpawn.StartPoint(entry, terrainGenerator);
+                var startCenter = ChunkData.Origin(start);
                 UpdateVisibility(startCenter);
                 await Populate(startCenter, 1, 1, Population.SpawnSearch);
                 if (this == null || rebuildRequested) return;
-                Physics.SyncTransforms();
-                if (!TryFindSpawnFloor(start, out var floor))
-                    throw new InvalidOperationException($"No voxel floor near spawn {start} in {readyChunks.Count} prepared chunks.");
-                var capsule = player.GetComponent<CapsuleCollider>();
-                float feetOffset = (capsule.height * .5f - capsule.center.y) * player.transform.lossyScale.y;
-                player.transform.position = floor.point + Vector3.up * (feetOffset + .02f);
-                var body = player.GetComponent<Rigidbody>();
-                body.position = player.transform.position;
-                body.linearVelocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
-                var finalCenter = ChunkOrigin(body.position);
+                PlayerSpawn.Place(playerBody, start, chunkManager.ChunkPrefab.layer);
+                var finalCenter = ChunkData.Origin(playerBody.position);
                 UpdateVisibility(finalCenter);
                 await Populate(finalCenter, Mathf.Max(1, ChunkViewRadiusXZ), Mathf.Max(1, ChunkViewRadiusY),
                     Population.Initial);
@@ -161,34 +120,6 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
         finally { spawning = false; }
     }
 
-    private bool TryFindSpawnFloor(Vector3 start, out RaycastHit floor)
-    {
-        floor = default;
-        for (int ring = 0; ring <= 4; ring++)
-        for (int x = -ring; x <= ring; x++)
-        for (int z = -ring; z <= ring; z++)
-        {
-            if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) != ring) continue;
-            var top = start + new Vector3(x, ChunkData.ChunkSize, z);
-            var hits = Physics.RaycastAll(top, Vector3.down, 2 * ChunkData.ChunkSize,
-                1 << chunkManager.ChunkPrefab.layer, QueryTriggerInteraction.Ignore);
-            foreach (var hit in hits)
-            {
-                if (hit.normal.y < .65f || !hit.collider.GetComponentInParent<ChunkRendererAsync>()) continue;
-                if (floor.collider == null || hit.distance < floor.distance) floor = hit;
-            }
-            if (floor.collider != null) return true;
-        }
-        return false;
-    }
-
-    static Vector3Int ChunkOrigin(Vector3 position)
-    {
-        int mask = ~(ChunkData.ChunkSize - 1);
-        var cell = Vector3Int.FloorToInt(position);
-        return new Vector3Int(cell.x & mask, cell.y & mask, cell.z & mask);
-    }
-
     private static Vector3Int ChunkIndex(Vector3Int origin)
     {
         int size = ChunkData.ChunkSize;
@@ -217,14 +148,14 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
 
     private void SetChunkVisible(Vector3Int index, bool visible)
     {
-        if (chunkManager.ChunksGameObject.TryGetValue(index * ChunkData.ChunkSize, out var chunk))
+        if (chunkManager.TryGetChunkObject(index * ChunkData.ChunkSize, out var chunk))
             chunk.GetComponent<MeshRenderer>().forceRenderingOff = !visible;
     }
 
     public void SpawnChunk(Vector3Int position)
     {
-        if (chunkManager.ChunksGameObject.ContainsKey(position)) return;
-        if (!chunkManager.ChunksData.TryGetValue(position, out var data))
+        if (chunkManager.TryGetChunkObject(position, out _)) return;
+        if (!chunkManager.TryGetChunkData(position, out var data))
             data = terrainGenerator.GenerateChunkData(position);
         SpawnChunk(data);
     }
@@ -232,37 +163,51 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
     public void SpawnChunk(ChunkData data)
     {
         var position = data.ChunkPosition;
-        if (chunkManager.ChunksGameObject.ContainsKey(position)) return;
-        if (chunkManager.ChunksData.TryGetValue(position, out var existing)) data = existing;
+        if (chunkManager.TryGetChunkObject(position, out _)) return;
 
         var obj = Instantiate(chunkManager.ChunkPrefab, position, Quaternion.identity, transform);
-        obj.GetComponent<ChunkRendererAsync>().chunkData = data;
+        var renderer = obj.GetComponent<ChunkRendererAsync>();
+        renderer.chunkData = data;
         bool visible = visibleBounds.HasValue && visibleBounds.Value.Contains(ChunkIndex(position));
         obj.GetComponent<MeshRenderer>().forceRenderingOff = !visible;
-        chunkManager.ChunksData.TryAdd(position, data);
-        chunkManager.ChunksGameObject.Add(position, obj);
-        chunkManager.ChunksIsActive.Add(position, false);
+        chunkManager.RegisterChunk(renderer);
     }
 
     private bool NeedsChunkObject(ChunkData data)
     {
         if (data.ActiveBlockCount == 0) return false;
-        if (data.ActiveBlockCount != ChunkData.CountBloks) return true;
+        if (data.ActiveBlockCount != ChunkData.BlockCount) return true;
 
-        var directions = ChunkManager.NeighborDirections;
+        var directions = ChunkData.NeighborDirections;
         for (int face = 0; face < directions.Length; face++)
         {
             var adjacent = data.ChunkPosition + directions[face] * ChunkData.ChunkSize;
-            if (chunkManager.ChunksData.TryGetValue(adjacent, out var neighbor) &&
+            if (chunkManager.TryGetChunkData(adjacent, out var neighbor) &&
                 (neighbor.SolidFaces & (1 << (face ^ 1))) == 0) return true;
         }
 
         return false;
     }
 
-    internal Task RefreshPreparedChunk(Vector3Int position)
+    Task IChunkPresentation.RenderChunksAndNeighborsAsync(List<ChunkData> chunks)
     {
-        if (chunkManager.ChunksGameObject.TryGetValue(position, out var chunk))
+        var positions = new HashSet<Vector3Int>();
+        foreach (var chunk in chunks)
+        {
+            var origin = chunk.ChunkPosition;
+            positions.Add(origin);
+            foreach (var direction in ChunkData.NeighborDirections)
+                positions.Add(origin + direction * ChunkData.ChunkSize);
+        }
+
+        var tasks = new List<Task>(positions.Count);
+        foreach (var position in positions) tasks.Add(RefreshPreparedChunk(position));
+        return Task.WhenAll(tasks);
+    }
+
+    private Task RefreshPreparedChunk(Vector3Int position)
+    {
+        if (chunkManager.TryGetChunkObject(position, out var chunk))
             return chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync();
 
         return readyChunks.Contains(position) ? PrepareChunk(position) : Task.CompletedTask;
@@ -271,24 +216,26 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
     private async Task PrepareChunk(Vector3Int position)
     {
         if (rebuildRequested) return;
-        if (!chunkManager.ChunksGameObject.TryGetValue(position, out var chunk))
+        if (!chunkManager.TryGetChunkObject(position, out var chunk))
         {
-            var data = chunkManager.ChunksData[position];
+            if (!chunkManager.TryGetChunkData(position, out var data))
+                throw new InvalidOperationException($"Missing generated chunk at {position}");
             if (!NeedsChunkObject(data))
             {
                 readyChunks.Add(position);
                 return;
             }
 
-            while (!TryStartChunkWork())
+            while (!ChunkWork.TryStartMainThreadWork())
             {
                 await Awaitable.NextFrameAsync();
                 if (this == null || rebuildRequested) return;
-                if (chunkManager.ChunksGameObject.ContainsKey(position)) break;
+                if (chunkManager.TryGetChunkObject(position, out _)) break;
             }
 
             SpawnChunk(data);
-            chunk = chunkManager.ChunksGameObject[position];
+            if (!chunkManager.TryGetChunkObject(position, out chunk))
+                throw new InvalidOperationException($"Missing spawned chunk at {position}");
         }
 
         await chunk.GetComponent<ChunkRendererAsync>().RenderingMeshAsync();
@@ -318,13 +265,13 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
             for (int index = i; index < i + count; index++)
             {
                 var position = missing[index];
-                if (!chunkManager.ChunksData.ContainsKey(position)) toGenerate.Add(position);
+                if (!chunkManager.TryGetChunkData(position, out _)) toGenerate.Add(position);
 
                 // Queue adjacent voxel data before meshing so new chunks have their final shared faces.
-                foreach (var direction in ChunkManager.NeighborDirections)
+                foreach (var direction in ChunkData.NeighborDirections)
                 {
                     var adjacent = position + direction * ChunkData.ChunkSize;
-                    if (!chunkManager.ChunksData.ContainsKey(adjacent)) toGenerate.Add(adjacent);
+                    if (!chunkManager.TryGetChunkData(adjacent, out _)) toGenerate.Add(adjacent);
                 }
             }
 
@@ -339,11 +286,11 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
                 // A spell may have created and edited a chunk while generation was in flight.
                 foreach (var data in generated)
                 {
-                    if (!chunkManager.ChunksData.TryAdd(data.ChunkPosition, data)) continue;
-                    foreach (var direction in ChunkManager.NeighborDirections)
+                    if (!chunkManager.TryAddChunkData(data)) continue;
+                    foreach (var direction in ChunkData.NeighborDirections)
                     {
                         var adjacent = data.ChunkPosition + direction * ChunkData.ChunkSize;
-                        if (readyChunks.Contains(adjacent) || chunkManager.ChunksGameObject.ContainsKey(adjacent))
+                        if (readyChunks.Contains(adjacent) || chunkManager.TryGetChunkObject(adjacent, out _))
                             refresh.Add(adjacent);
                     }
                 }
@@ -373,7 +320,7 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
         return Task.Run(() =>
         {
             var generated = new ChunkData[positions.Length];
-            var options = new ParallelOptions { MaxDegreeOfParallelism = ChunkRendererAsync.WorkerCount };
+            var options = new ParallelOptions { MaxDegreeOfParallelism = ChunkWork.WorkerCount };
             Parallel.For(0, positions.Length, options,
                 index => generated[index] = generator.GenerateChunkData(positions[index]));
             return generated;
@@ -381,7 +328,7 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
     }
 
     private bool StreamTargetChanged(Vector3Int center) =>
-        pendingCrossing.HasValue || ChunkOrigin(player.transform.position) != center;
+        pendingCrossing.HasValue || ChunkData.Origin(player.transform.position) != center;
 
     private static IEnumerable<int> VerticalOffsets(int radius)
     {
@@ -407,8 +354,8 @@ public class ChunkSpawner : Singleton<ChunkSpawner>
         for (int x = 1 - ring; x <= ring; x++) yield return new Vector2Int(x, -ring);
     }
 
-    [ContextMenu("Update Lokarion")]
-    public void ReSpawnChunk()
+    [ContextMenu("Regenerate Chunks")]
+    public void RegenerateChunks()
     {
         if (!Application.isPlaying || player == null) return;
         player.SetActive(false);

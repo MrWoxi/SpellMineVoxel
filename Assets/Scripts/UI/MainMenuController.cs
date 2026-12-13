@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-public class MainMenuController : MonoBehaviour
+public class MainMenuController : MonoBehaviour, IBackHandler
 {
     [SerializeField] private GameObject mainPanel;
     [SerializeField] private GameObject settingsPanel;
@@ -15,12 +15,11 @@ public class MainMenuController : MonoBehaviour
 
     private void Awake()
     {
-        Time.timeScale = 1f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        GameStateController.InitializeMenu(gameObject, this);
         settings = settingsPanel.GetComponent<SettingsController>();
         settings.BackRequested += CloseSettings;
-        SettingsStorage.ApplySaved();
+        SettingsAudio.ApplySaved();
+        SettingsDisplay.ApplySaved();
         ShowMain();
     }
 
@@ -32,9 +31,9 @@ public class MainMenuController : MonoBehaviour
             navigation.performed += FocusMainActions;
     }
 
-    private void Update()
+    void IBackHandler.HandleBack()
     {
-        if (settingsPanel.activeSelf && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+        if (settingsPanel.activeSelf)
             settings.RequestBack();
     }
 

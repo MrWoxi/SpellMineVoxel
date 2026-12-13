@@ -21,11 +21,11 @@ public partial class PlayerStats : MonoBehaviour
     public static Transform PlayerTransform;
     public static PlayerStats MainPlayerStats;
 
-    public event Action<float, float> HpUpdate;
-    public event Action<float, float> ManaUpdate;
-    public event Action<float, float> FlightStaminaUpdate;
-    public event Action IsDied;
-    public event Action<int> CountCoinsUpdate;
+    public event Action<float, float> HealthChanged;
+    public event Action<float, float> ManaChanged;
+    public event Action<float, float> FlightStaminaChanged;
+    public event Action Died;
+    public event Action<int> CoinsChanged;
     public event Action BlockCountsChanged;
 
     [SerializeField] private float currentHp = DefaultMaxHp;
@@ -46,9 +46,9 @@ public partial class PlayerStats : MonoBehaviour
     [SerializeField] private int sumCoins;
 
     private double manaRegenResumesAt;
-    private readonly Dictionary<BlockType, int> blockCounts = new Dictionary<BlockType, int>();
+    private readonly PlayerInventory inventory = new();
 
-    public int GetBlockCount(BlockType type) => blockCounts.TryGetValue(type, out int count) ? count : 0;
+    public int GetBlockCount(BlockType type) => inventory.GetBlockCount(type);
 
     public int SumCoins
     {
@@ -56,67 +56,25 @@ public partial class PlayerStats : MonoBehaviour
         set
         {
             sumCoins = value;
-            CountCoinsUpdate?.Invoke(sumCoins);
+            CoinsChanged?.Invoke(sumCoins);
         }
     }
 
-    internal bool TryGetSaleBalance(BlockType type, int amount, out int balance)
+    internal bool TrySellBlocks(BlockType type, int amount, int earned)
     {
-        balance = sumCoins;
-        int price = Workshop.GetUnitPrice(type);
-        if (!isActiveAndEnabled || currentHp <= 0f || sumCoins < 0 || price <= 0 ||
-            amount <= 0 || amount > GetBlockCount(type)) return false;
-
-        long nextCoins = sumCoins + (long)amount * price;
-        if (nextCoins > int.MaxValue) return false;
-        balance = (int)nextCoins;
-        return true;
-    }
-
-    internal bool TrySellBlocks(BlockType type, int amount)
-    {
-        if (!TryGetSaleBalance(type, amount, out int balance)) return false;
-
-        blockCounts[type] = GetBlockCount(type) - amount;
-        sumCoins = balance;
+        if (!inventory.TrySell(ref sumCoins, type, amount, earned)) return false;
         BlockCountsChanged?.Invoke();
-        CountCoinsUpdate?.Invoke(sumCoins);
-        return true;
-    }
-
-    internal bool CanSpendResources(int coins, IReadOnlyDictionary<BlockType, int> materials)
-    {
-        if (coins < 0 || coins > sumCoins) return false;
-        if (materials == null) return true;
-
-        foreach (var entry in materials)
-        {
-            if (entry.Value < 0 || entry.Value > GetBlockCount(entry.Key)) return false;
-        }
-
+        CoinsChanged?.Invoke(sumCoins);
         return true;
     }
 
     internal bool TrySpendResources(int coins, IReadOnlyDictionary<BlockType, int> materials, Action onCommitted)
     {
-        if (!CanSpendResources(coins, materials)) return false;
+        if (!inventory.TrySpendResources(ref sumCoins, coins, materials, out bool materialsChanged)) return false;
 
-        bool materialsChanged = false;
-        if (materials != null)
-        {
-            foreach (var entry in materials)
-            {
-                if (entry.Value == 0) continue;
-
-                blockCounts[entry.Key] = GetBlockCount(entry.Key) - entry.Value;
-                materialsChanged = true;
-            }
-        }
-
-        sumCoins -= coins;
         onCommitted?.Invoke();
         if (materialsChanged) BlockCountsChanged?.Invoke();
-        if (coins > 0) CountCoinsUpdate?.Invoke(sumCoins);
+        if (coins > 0) CoinsChanged?.Invoke(sumCoins);
         return true;
     }
 
@@ -132,8 +90,8 @@ public partial class PlayerStats : MonoBehaviour
 
             bool died = currentHp > 0f && nextHp == 0f;
             currentHp = nextHp;
-            HpUpdate?.Invoke(currentHp, maxHp);
-            if (died) IsDied?.Invoke();
+            HealthChanged?.Invoke(currentHp, maxHp);
+            if (died) Died?.Invoke();
         }
     }
 
@@ -146,7 +104,7 @@ public partial class PlayerStats : MonoBehaviour
 
             maxHp = value;
             currentHp = Mathf.Min(currentHp, maxHp);
-            HpUpdate?.Invoke(currentHp, maxHp);
+            HealthChanged?.Invoke(currentHp, maxHp);
         }
     }
 
@@ -172,7 +130,7 @@ public partial class PlayerStats : MonoBehaviour
 
             maxMana = value;
             currentMana = Mathf.Min(currentMana, maxMana);
-            ManaUpdate?.Invoke(currentMana, maxMana);
+            ManaChanged?.Invoke(currentMana, maxMana);
         }
     }
 
@@ -199,7 +157,7 @@ public partial class PlayerStats : MonoBehaviour
 
             maxFlightStamina = value;
             currentFlightStamina = Mathf.Min(currentFlightStamina, maxFlightStamina);
-            FlightStaminaUpdate?.Invoke(currentFlightStamina, maxFlightStamina);
+            FlightStaminaChanged?.Invoke(currentFlightStamina, maxFlightStamina);
         }
     }
 
@@ -305,22 +263,6 @@ public partial class PlayerStats : MonoBehaviour
         PlayerTransform = null;
     }
 
-    internal bool CanReceiveMiningRewards =>
-        MainPlayerStats == this && isActiveAndEnabled && currentHp > 0f;
-
-    public long TotalBlocksMined { get; private set; }
-
-    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, float impactY)
-    {
-        if (!CanReceiveMiningRewards) return;
-
-        // Count physical blocks before bonus drops for this run.
-        foreach (var entry in minedBlocks)
-            if (entry.Value > 0) TotalBlocksMined += entry.Value;
-        ApplyAstralMiningRewards(minedBlocks, impactY);
-        BlockCountsChanged?.Invoke();
-    }
-
     private void PostponeManaRegen() => manaRegenResumesAt = Time.timeAsDouble + manaRegenDelay;
 
     private void SetMana(float value)
@@ -328,14 +270,14 @@ public partial class PlayerStats : MonoBehaviour
         if (value == currentMana) return;
 
         currentMana = value;
-        ManaUpdate?.Invoke(currentMana, maxMana);
+        ManaChanged?.Invoke(currentMana, maxMana);
     }
 
     private void SetFlightStamina(float value)
     {
         if (value == currentFlightStamina) return;
         currentFlightStamina = value;
-        FlightStaminaUpdate?.Invoke(currentFlightStamina, maxFlightStamina);
+        FlightStaminaChanged?.Invoke(currentFlightStamina, maxFlightStamina);
     }
 
     private static void InitializeResource(ref float current, ref float maximum, float defaultMaximum)

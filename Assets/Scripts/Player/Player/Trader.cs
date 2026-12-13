@@ -1,31 +1,22 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 
-public sealed class Workshop : MonoBehaviour
+public sealed class Trader : MonoBehaviour
 {
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
     private static readonly Vector3 BodyCenter = Vector3.up * 0.41f;
 
-    public static IReadOnlyList<BlockType> OreTypes { get; } = Array.AsReadOnly(new[]
-    {
-        BlockType.Coal, BlockType.Copper, BlockType.Tin, BlockType.Iron, BlockType.Silver,
-        BlockType.Gold, BlockType.Mithril, BlockType.Orichalcum, BlockType.Chlorophyte,
-        BlockType.Adamantine, BlockType.Demonite, BlockType.Luminite
-    });
-
     private Material material;
     private Vector3Int supportCell;
 
-    public static Workshop Create(Vector3 groundPosition, float lightIntensity, float lightRange)
+    public static Trader Create(Vector3 groundPosition, float lightIntensity, float lightRange)
     {
         // Cave spawn points sit just above the voxel surface.
         Vector3Int support = Vector3Int.FloorToInt(groundPosition - Vector3.up * 0.15f);
         groundPosition.y = support.y + 1f;
         var root = new GameObject("Goblin Trader");
         root.transform.position = groundPosition;
-        var trader = root.AddComponent<Workshop>();
+        var trader = root.AddComponent<Trader>();
         trader.supportCell = support;
         trader.BuildGoblin(lightIntensity, lightRange);
         return trader;
@@ -34,11 +25,7 @@ public sealed class Workshop : MonoBehaviour
     internal bool HasGround()
     {
         var chunks = ChunkManager.Main;
-        if (chunks == null) return false;
-        int mask = ~(ChunkData.ChunkSize - 1);
-        var origin = new Vector3Int(supportCell.x & mask, supportCell.y & mask, supportCell.z & mask);
-        return chunks.ChunksData.TryGetValue(origin, out ChunkData chunk) &&
-            chunk.Blocks != null && chunk.Blocks[Index.GetIndex(supportCell - origin)] != BlockType.Air;
+        return chunks != null && chunks.TryGetBlock(supportCell, out var type) && type != BlockType.Air;
     }
 
     internal float DistanceSquared(Vector3 position) =>
@@ -46,23 +33,6 @@ public sealed class Workshop : MonoBehaviour
 
     internal bool CanInteract(PlayerStats player, float distance) =>
         isActiveAndEnabled && player != null && DistanceSquared(player.transform.position) <= distance * distance;
-
-    public static int GetUnitPrice(BlockType type) => type switch
-    {
-        BlockType.Coal => 1,
-        BlockType.Copper => 2,
-        BlockType.Tin => 3,
-        BlockType.Iron => 4,
-        BlockType.Silver => 6,
-        BlockType.Gold => 10,
-        BlockType.Mithril => 12,
-        BlockType.Orichalcum => 15,
-        BlockType.Chlorophyte => 18,
-        BlockType.Adamantine => 22,
-        BlockType.Demonite => 25,
-        BlockType.Luminite => 30,
-        _ => 0
-    };
 
     private void BuildGoblin(float lightIntensity, float lightRange)
     {
