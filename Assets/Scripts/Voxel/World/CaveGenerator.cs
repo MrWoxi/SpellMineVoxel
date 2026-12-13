@@ -22,6 +22,16 @@ internal sealed class CaveGenerator
     private readonly Volume[] entryChambers;
     private readonly Route[] entryRoutes;
     private readonly Vector3Int deepAnchor;
+    private readonly float entryBoundary, lowerBoundary, deepBoundary;
+
+    // Change floor halfway along the vertical drop between successive halls.
+    internal int FloorAt(float y)
+    {
+        if (y > entryBoundary) return 0;
+        if (y > lowerBoundary) return 1;
+        if (y > deepBoundary) return 2;
+        return 3 + Mathf.FloorToInt((deepAnchor.y - y) / LayerSpacing + 0.5f);
+    }
 
     internal CaveGenerator(int worldSeed, Vector3Int entranceSurface, int approachSurfaceY)
     {
@@ -42,6 +52,9 @@ internal sealed class CaveGenerator
         Vector3Int westPocket = At(99, -4, -59);
         Vector3Int lowerPocket = At(228, -44, 163);
         deepAnchor = At(390, -99, 34);
+        entryBoundary = (approachSurfaceY + hall.y) * 0.5f;
+        lowerBoundary = (hall.y + lowerHall.y) * 0.5f;
+        deepBoundary = (lowerHall.y + deepAnchor.y) * 0.5f;
 
         uint shape = Mix(seed ^ 0x7f4a7c15u);
         float angle = 0.23f + Next(ref shape, -12, 12) * 0.011f;

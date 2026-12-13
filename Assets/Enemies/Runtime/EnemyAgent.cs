@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace SpellMineVoxel.Enemies
 {
-    public enum EnemyState { Chase, Attack }
+    public enum EnemyState { Chase, Attack, Guard }
 
     [RequireComponent(typeof(CharacterController), typeof(EnemyHealth))]
     public sealed class EnemyAgent : MonoBehaviour
@@ -60,6 +60,37 @@ namespace SpellMineVoxel.Enemies
         public bool IsJumping => jumping;
         public bool IsGrounded => motor != null && motor.isGrounded;
         private bool HasLiveTarget => target != null && target.CanBeAttacked;
+        private float alertDistanceSquared, nextAlertCheck;
+
+        internal void StandGuard(float distance)
+        {
+            alertDistanceSquared = distance * distance;
+            State = EnemyState.Guard;
+        }
+
+        private bool IsStandingGuard()
+        {
+            if (Time.time >= nextAlertCheck)
+            {
+                nextAlertCheck = Time.time + 0.35f;
+                Vector3 feet = transform.position;
+                float squared = (feet - target.Feet).sqrMagnitude;
+                if (State == EnemyState.Guard)
+                {
+                    if (squared <= alertDistanceSquared && CaveSpawn.Floor(feet) == CaveSpawn.Floor(target.Feet) &&
+                        !Physics.Linecast(Eye, target.AimPoint, WorldMask, QueryTriggerInteraction.Ignore))
+                        State = EnemyState.Chase;
+                }
+                else if (squared > alertDistanceSquared * 2.25f || CaveSpawn.Floor(target.Feet) == 0)
+                {
+                    attackReleaseAt = float.PositiveInfinity;
+                    weaponMotion?.Stop();
+                    CancelRoute();
+                    State = EnemyState.Guard;
+                }
+            }
+            return State == EnemyState.Guard;
+        }
 
         public void Initialize(PlayerCombatTarget target,
             EnemyPathService paths, IEnemyAttack attack, int worldMask)
@@ -115,6 +146,11 @@ namespace SpellMineVoxel.Enemies
                     jumping = false; waypoint++; verticalSpeed = -2;
                     nextJump = Time.time + Definition.jumpCooldown;
                 }
+                return;
+            }
+            if (alertDistanceSquared > 0 && IsStandingGuard())
+            {
+                MoveWithGravity(Vector3.zero);
                 return;
             }
             if (bomberAttack != null && bomberAttack.TryAttack(this, target)) return;

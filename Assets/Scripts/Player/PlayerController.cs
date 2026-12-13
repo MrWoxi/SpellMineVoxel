@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 public class PlayerController : MonoBehaviour
 {
     [Header("Движение (обычное)")]
-    [SerializeField] private float walkSpeed = 4f;
+    [SerializeField] private float walkSpeed = 7f;
     [SerializeField] private float jumpForce = 6f;
 
     [Header("Поворот")]

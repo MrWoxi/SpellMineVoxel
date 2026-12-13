@@ -42,24 +42,32 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
 
     public float GetSurfaceHeight(float x, float z) => snapshot.GetHeight(x, z);
 
-    // Alchemy uses the same validated ores and depth bands as the live world, not the shop catalogue.
+    internal int CaveFloor(Vector3 position)
+    {
+        var terrain = snapshot;
+        if (terrain == null || position.y >= terrain.GetHeight(position.x, position.z) - 1f) return 0;
+        return terrain.Caves.FloorAt(position.y);
+    }
+
+    // Alchemy uses the same ore availability as the live world.
     internal bool TryRollOreAtHeight(float worldY, out BlockType ore)
     {
         ore = BlockType.Air;
-        OreVeins[] veins = snapshot?.OreVeins;
-        if (veins == null) return false;
+        TerrainSnapshot terrain = snapshot;
+        if (terrain == null) return false;
+        int floor = terrain.Caves.FloorAt(worldY);
 
         int totalWeight = 0;
-        foreach (OreVeins vein in veins)
-            if (vein.SpawnsAtHeight(worldY))
+        foreach (OreVeins vein in terrain.OreVeins)
+            if (vein.SpawnsOnFloor(floor))
                 totalWeight += Math.Min(100, vein.Chance);
 
         if (totalWeight == 0) return false;
 
         int roll = UnityEngine.Random.Range(0, totalWeight);
-        foreach (OreVeins vein in veins)
+        foreach (OreVeins vein in terrain.OreVeins)
         {
-            if (!vein.SpawnsAtHeight(worldY)) continue;
+            if (!vein.SpawnsOnFloor(floor)) continue;
             roll -= Math.Min(100, vein.Chance);
             if (roll >= 0) continue;
             ore = vein.Type;
@@ -133,7 +141,7 @@ public class TerrainGenerator : Singleton<TerrainGenerator>
         if (activeBlockCount > 0)
         {
             foreach (OreVeins ore in terrain.OreVeins)
-                ore.FillChunk(blocks, position);
+                ore.FillChunk(blocks, position, terrain.Caves);
         }
 
         return new ChunkData(blocks, position, activeBlockCount);

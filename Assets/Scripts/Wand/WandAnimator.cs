@@ -2,46 +2,39 @@ using UnityEngine;
 
 public class WandAnimator : MonoBehaviour
 {
-    [SerializeField] Animator animator;
-    [SerializeField] WandEffect wandEffect;
-    [SerializeField] AudioSource MagicAudioPrefab;
+    [SerializeField] private Animator animator;
+    [SerializeField] private AudioSource MagicAudioPrefab;
 
-    const string RightTrigger = "Right";
-    const string LeftTrigger = "Left";
-    static readonly int LeftPlaybackRate = Animator.StringToHash("LeftPlaybackRate");
-    private PlayerStats playerStats;
+    private static readonly int DefaultState = Animator.StringToHash("Base Layer.Default");
+    private static readonly int LeftState = Animator.StringToHash("Base Layer.Left");
+    private static readonly int RightState = Animator.StringToHash("Base Layer.Right");
+    private static readonly int CastPlaybackRate = Animator.StringToHash("CastPlaybackRate");
 
-    bool CanAnimate => animator != null && animator.isActiveAndEnabled && wandEffect != null && wandEffect.isActiveAndEnabled;
+    private bool CanAnimate => isActiveAndEnabled && animator != null && animator.isActiveAndEnabled &&
+        animator.runtimeAnimatorController != null;
 
     private void Awake()
     {
-        animator = GetComponent<Animator>();
-        wandEffect = GetComponent<WandEffect>();
-        playerStats = GetComponentInParent<PlayerStats>();
-    }
-    public void OnAnimationLeft()
-    {
-        if (CanAnimate && wandEffect.CanUseLeft())
-        {
-            // Keep faster casts from getting stuck behind the wand's recovery animation.
-            animator.SetFloat(LeftPlaybackRate, playerStats != null ? Mathf.Max(1f, playerStats.SpeedAttackInSecond) : 1f);
-            animator.SetTrigger(LeftTrigger);
-        }
-    }
-    public void AnimationEffectLeft()
-    {
-        if (CanAnimate && wandEffect.TryEffectLeft() && MagicAudioPrefab != null)
-            Instantiate(MagicAudioPrefab, transform.position, Quaternion.identity);
+        if (animator == null)
+            animator = GetComponent<Animator>();
     }
 
-    public void OnAnimationRight()
+    public void PlayCast(bool right, float playbackRate)
     {
-        if (CanAnimate)
-            animator.SetTrigger(RightTrigger);
+        if (!CanAnimate) return;
+        animator.SetFloat(CastPlaybackRate, playbackRate);
+        animator.Play(right ? RightState : LeftState, 0, 0f);
     }
-    public void AnimationEffectRight()
+
+    public void ResetPose()
     {
         if (CanAnimate)
-            wandEffect.EffectRight();
+            animator.Play(DefaultState, 0, 0f);
+    }
+
+    public void PlayFireballAudio()
+    {
+        if (MagicAudioPrefab != null)
+            Instantiate(MagicAudioPrefab, transform.position, Quaternion.identity);
     }
 }

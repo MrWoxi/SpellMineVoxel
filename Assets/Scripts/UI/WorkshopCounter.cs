@@ -161,7 +161,7 @@ internal sealed class WorkshopCounter
         Paint(At(panel, "TabLine", 156, 71, 202, 3), Gold);
         var tree = Control(panel, "OpenMiningTree", 467, 17, 350, 69, openTree, Color.clear);
         Label(tree.transform, "TreeLabel", "Древо навыков", 0, 0, 350, 60, 32, Paper);
-        Label(panel, "Title", "Мастерская", 53, 95, 500, 70, 42, Paper, TextAlignmentOptions.Left);
+        Label(panel, "Title", "Гоблин-торговец", 53, 95, 500, 70, 42, Paper, TextAlignmentOptions.Left);
         wallet = At(panel, "Wallet", -56, 101, 390, 56);
         wallet.anchorMin = wallet.anchorMax = wallet.pivot = Vector2.one;
         Label(wallet, "Balance", "Баланс", 0, 0, 130, 56, 27, Paper, TextAlignmentOptions.Right);

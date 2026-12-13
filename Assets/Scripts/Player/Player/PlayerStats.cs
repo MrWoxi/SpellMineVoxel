@@ -7,15 +7,15 @@ public partial class PlayerStats : MonoBehaviour
 {
     private const float DefaultMaxHp = 100f;
     private const float DefaultMaxMana = 100f;
-    private const float DefaultManaRegenPerSecond = 5f;
-    private const float DefaultManaRegenDelay = 1f;
-    private const float DefaultFlightSpeed = 6f;
-    private const float DefaultMaxFlightStamina = 100f;
+    private const float DefaultManaRegenPerSecond = 8f;
+    private const float DefaultManaRegenDelay = 0.75f;
+    private const float DefaultFlightSpeed = 11f;
+    private const float DefaultMaxFlightStamina = 120f;
     private const float DefaultFlightStaminaDrainPerSecond = 25f;
-    private const float DefaultFlightStaminaRegenPerSecond = 10f;
-    private const float DefaultSpeedAttackInSecond = 1f;
+    private const float DefaultFlightStaminaRegenPerSecond = 24f;
+    private const float DefaultSpeedAttackInSecond = 2f;
     private const float DefaultRadiusAttack = 2f;
-    private const float DefaultSpeedBulletInSecond = 15f;
+    private const float DefaultSpeedBulletInSecond = 24f;
     private const float DefaultMoveSpeedMultiplier = 1f;
 
     public static Transform PlayerTransform;
@@ -334,10 +334,15 @@ public partial class PlayerStats : MonoBehaviour
     internal bool CanReceiveMiningRewards(int lifeVersion) =>
         isActiveAndEnabled && currentHp > 0f && lifeVersion == LifeVersion;
 
+    public long TotalBlocksMined { get; private set; }
+
     internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, int lifeVersion, float impactY)
     {
         if (!CanReceiveMiningRewards(lifeVersion)) return;
 
+        // Count physical blocks before bonus drops. Sales and deaths leave this session total intact.
+        foreach (var entry in minedBlocks)
+            if (entry.Value > 0) TotalBlocksMined += entry.Value;
         ApplyAstralMiningRewards(minedBlocks, impactY);
         BlockCountsChanged?.Invoke();
     }

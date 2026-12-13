@@ -1264,7 +1264,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e7e6f469b7e8764b88d0809ba5a63bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
-  walkSpeed: 4
+  walkSpeed: 7
   jumpForce: 6
   mouseSensitivity: 0.2
   cameraTransform: {fileID: 0}
@@ -1273,8 +1273,6 @@ MonoBehaviour:
     m_Bits: 4294967295
   groundCheckRadius: 0.57
   groundCheckDistance: 0.4
-  flySpeed: 8
-  doubleTapThreshold: 0.25
 --- !u!54 &421867094
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1391,11 +1389,16 @@ MonoBehaviour:
   maxHp: 100
   currentMana: 100
   maxMana: 100
-  manaRegenPerSecond: 5
-  manaRegenDelay: 1
-  speedAttackInSecond: 1
+  manaRegenPerSecond: 8
+  manaRegenDelay: 0.75
+  flightSpeed: 11
+  currentFlightStamina: 120
+  maxFlightStamina: 120
+  flightStaminaDrainPerSecond: 25
+  flightStaminaRegenPerSecond: 24
+  speedAttackInSecond: 2
   radiusAttack: 2
-  speedBulletInSecond: 15
+  speedBulletInSecond: 24
   moveSpeedMultiplier: 1
   sumCoins: 0
 --- !u!1 &547076173
@@ -6366,16 +6369,13 @@ MonoBehaviour:
   worldMask:
     serializedVersion: 2
     m_Bits: 1
-  minimumRadius: 9
-  maximumRadius: 20
-  despawnRadius: 42
-  offscreenDespawnRadius: 7
-  despawnDelay: 20
-  maximumEnemies: 50
-  firstSpawnDelay: 4
-  spawnInterval: 3
-  enemiesPerWave: 3
-  spawnSpacing: 0.25
+  minimumRadius: 15
+  maximumRadius: 96
+  despawnRadius: 128
+  offscreenDespawnRadius: 105
+  despawnDelay: 8
+  maximumEnemies: 1000
+  spawnInterval: 10
   spawnRetryDelay: 1
 --- !u!4 &415768403
 Transform:

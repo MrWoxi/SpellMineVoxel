@@ -7,23 +7,20 @@ public class WandEffectDestroyed : WandEffect
 {
     [SerializeField] GameObject fireBallPrefab;
     [SerializeField] float forwardOffset = 1f;
-    [SerializeField] PlayerStats playerStats;
+
+    [Header("Stone Shot")]
+    [SerializeField] private RockBall rockBallPrefab;
+    [SerializeField, Min(0f)] private float rockManaCostMultiplier = 0.25f;
+    [SerializeField, Min(1f)] private float rockAimDistance = 100f;
 
     readonly List<FireBallEffect> activeFireBalls = new List<FireBallEffect>();
-    double nextShotTime;
+    bool castingRock;
     int paidShotsSinceNova;
     int novaLife;
     const float BurstDelay = 0.2f;
     const float EchoDelay = 0.3f;
 
-    protected override void Awake()
-    {
-        base.Awake();
-        if (playerStats == null)
-            playerStats = GetComponentInParent<PlayerStats>();
-    }
-
-    public override bool CanUseLeft()
+    public override bool CanPrepareLeft()
     {
         return TryGetReadyProjectile(out _);
     }
@@ -31,7 +28,7 @@ public class WandEffectDestroyed : WandEffect
     bool TryGetReadyProjectile(out FireBallData prefabData)
     {
         prefabData = null;
-        return Time.timeAsDouble >= nextShotTime && playerStats != null && playerStats.Hp > 0f && mainCamera != null && muzzle != null
+        return isActiveAndEnabled && playerStats != null && playerStats.isActiveAndEnabled && playerStats.Hp > 0f && mainCamera != null && muzzle != null
             && IsPositiveFinite(playerStats.SpeedAttackInSecond) && IsPositiveFinite(playerStats.SpeedBulletInSecond)
             && IsPositiveFinite(playerStats.RadiusAttack) && float.IsFinite(forwardOffset)
             && fireBallPrefab != null && fireBallPrefab.activeSelf && fireBallPrefab.TryGetComponent(out prefabData)
@@ -44,7 +41,7 @@ public class WandEffectDestroyed : WandEffect
 
     public override bool TryEffectLeft()
     {
-        if (!TryGetReadyProjectile(out var prefabData)
+        if (Time.timeAsDouble < NextLeftShotTime || !TryGetReadyProjectile(out var prefabData)
             || !fireBallPrefab.TryGetComponent<Rigidbody>(out var prefabBody) || prefabBody.isKinematic
             || !fireBallPrefab.TryGetComponent<FireBallEffect>(out var prefabEffect) || !prefabEffect.enabled
             || !fireBallPrefab.TryGetComponent<SphereCollider>(out var prefabCollider)
@@ -55,11 +52,11 @@ public class WandEffectDestroyed : WandEffect
             return false;
 
         // ManaUpdate listeners can synchronously call back into the wand.
-        nextShotTime = Time.timeAsDouble + 1.0 / playerStats.SpeedAttackInSecond;
+        NextLeftShotTime = Time.timeAsDouble + LeftShotInterval;
         int castingLife = playerStats.LifeVersion;
         if (!playerStats.TrySpendMana(prefabData.Cost))
         {
-            nextShotTime = Time.timeAsDouble;
+            NextLeftShotTime = Time.timeAsDouble;
             return false;
         }
         if (!SameLife(castingLife)) return true;
@@ -229,13 +226,69 @@ public class WandEffectDestroyed : WandEffect
         return collider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
     }
 
-    public override void EffectRight()
+    public override bool CanPrepareRight() => TryGetRockManaCost(out _);
+
+    private bool TryGetRockManaCost(out float manaCost)
     {
-        for (int i = 0; i < activeFireBalls.Count; i++)
+        manaCost = 0f;
+        if (!isActiveAndEnabled || castingRock || playerStats == null || !playerStats.isActiveAndEnabled || playerStats.Hp <= 0f
+            || mainCamera == null || muzzle == null || !IsPositiveFinite(rockAimDistance) || !float.IsFinite(forwardOffset)
+            || rockBallPrefab == null || !rockBallPrefab.CanLaunch
+            || fireBallPrefab == null || !fireBallPrefab.TryGetComponent(out FireBallData fireBallData)
+            || !float.IsFinite(fireBallData.Cost) || fireBallData.Cost < 0f
+            || !float.IsFinite(rockManaCostMultiplier) || rockManaCostMultiplier < 0f)
+            return false;
+
+        manaCost = fireBallData.Cost * rockManaCostMultiplier;
+        return playerStats.CanSpendMana(manaCost);
+    }
+
+    public override void EffectRight() => TryEffectRight();
+
+    public override bool TryEffectRight()
+    {
+        if (Time.timeAsDouble < NextRightShotTime || !TryGetRockManaCost(out float manaCost)) return false;
+
+        int castingLife = playerStats.LifeVersion;
+        NextRightShotTime = Time.timeAsDouble + RightShotInterval;
+        castingRock = true;
+        try
         {
-            if (activeFireBalls[i] != null)
-                activeFireBalls[i].ExplodeAndDestroy(activeFireBalls[i].transform.position, false);
+            if (!playerStats.TrySpendMana(manaCost))
+            {
+                NextRightShotTime = Time.timeAsDouble;
+                return false;
+            }
+            if (isActiveAndEnabled && SameLife(castingLife) && mainCamera != null && muzzle != null)
+                LaunchRock();
+            return true;
         }
-        activeFireBalls.Clear();
+        finally
+        {
+            castingRock = false;
+        }
+    }
+
+    private void LaunchRock()
+    {
+        Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+        int impactMask = rockBallPrefab.ImpactMask;
+        float projectileRadius = rockBallPrefab.WorldRadius;
+        bool aimHit = Physics.Raycast(ray, out RaycastHit target, rockAimDistance, impactMask, QueryTriggerInteraction.Ignore);
+        Vector3 aimPoint = aimHit ? target.point : ray.GetPoint(rockAimDistance);
+        Vector3 launchOffset = muzzle.forward * forwardOffset;
+        Vector3 spawnPosition = muzzle.position + launchOffset;
+        Vector3 direction = (aimPoint - spawnPosition).normalized;
+        if (Vector3.Dot(direction, ray.direction) <= 0f)
+            direction = ray.direction;
+
+        RockBall rock = Instantiate(rockBallPrefab, spawnPosition, Quaternion.LookRotation(direction));
+        if (rock.TryHitOverlap(muzzle.position)) return;
+        if (TryGetMuzzleImpact(launchOffset, projectileRadius, impactMask, out RaycastHit muzzleHit))
+            rock.Hit(muzzleHit.collider, muzzleHit.point);
+        else if (aimHit && Vector3.Dot(aimPoint - spawnPosition, ray.direction) <= projectileRadius)
+            rock.Hit(target.collider, target.point);
+        else
+            rock.Launch(direction);
     }
 }

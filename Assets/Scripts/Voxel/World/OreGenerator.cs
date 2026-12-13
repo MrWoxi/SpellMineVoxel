@@ -17,7 +17,7 @@ public class OreGenerator : Singleton<OreGenerator>
         foreach (Ore ore in ores)
         {
             if (ore == null || ore.NoiseSettings == null || ore.SellSize <= 0 ||
-                ore.MaxHeight <= (ore.ExtendsToDepth ? int.MinValue : ore.MinHeight) ||
+                ore.FirstCaveFloor < 1 ||
                 ore.MinRadius <= 0 || ore.MaxRadius < ore.MinRadius ||
                 ore.BlockType < BlockType.Coal || ore.BlockType > BlockType.Luminite || ore.Chance <= 0)
                 continue;
@@ -38,7 +38,7 @@ internal sealed class OreVeins
     public readonly BlockType Type;
     public readonly int Chance;
     private readonly uint seed;
-    private readonly int cellSize, minHeight, maxHeight, minRadius, maxRadius;
+    private readonly int cellSize, firstCaveFloor, minRadius, maxRadius;
     private readonly float density, frequency, amplitude;
     private readonly FastNoiseLite.NoiseType noiseType;
 
@@ -48,8 +48,7 @@ internal sealed class OreVeins
         Chance = ore.Chance;
         seed = Mix(unchecked((uint)worldSeed) ^ (uint)Type);
         cellSize = ore.SellSize;
-        minHeight = ore.ExtendsToDepth ? int.MinValue : ore.MinHeight;
-        maxHeight = ore.MaxHeight;
+        firstCaveFloor = ore.FirstCaveFloor;
         minRadius = ore.MinRadius;
         maxRadius = ore.MaxRadius;
         density = ore.PlotnostiOre;
@@ -58,23 +57,22 @@ internal sealed class OreVeins
         amplitude = ore.NoiseSettings.Amplitude;
     }
 
-    internal bool SpawnsAtHeight(float worldY) => worldY >= minHeight && worldY < maxHeight;
+    internal bool SpawnsOnFloor(int floor) => floor >= firstCaveFloor;
 
-    internal void FillChunk(BlockType[] blocks, Vector3Int origin)
+    internal void FillChunk(BlockType[] blocks, Vector3Int origin, CaveGenerator caves)
     {
         const int lastBlock = ChunkData.ChunkSize - 1;
-        long firstWorldY = Math.Max(origin.y, minHeight);
-        long lastWorldY = Math.Min((long)origin.y + lastBlock, (long)maxHeight - 1);
-        if (firstWorldY > lastWorldY) return;
+        if (!SpawnsOnFloor(caves.FloorAt(origin.y))) return;
 
-        int firstBlockY = (int)(firstWorldY - origin.y);
-        int lastBlockY = (int)(lastWorldY - origin.y);
+        int lastBlockY = lastBlock;
+        while (!SpawnsOnFloor(caves.FloorAt((long)origin.y + lastBlockY)))
+            lastBlockY--;
 
         // A vein centered in another cell or chunk may still reach these blocks.
         int firstCellX = FloorDivide(origin.x - maxRadius, cellSize);
         int lastCellX = FloorDivide(origin.x + lastBlock + maxRadius, cellSize);
-        int firstCellY = FloorDivide((int)Math.Max(firstWorldY - maxRadius, minHeight), cellSize);
-        int lastCellY = FloorDivide((int)Math.Min(lastWorldY + maxRadius, (long)maxHeight - 1), cellSize);
+        int firstCellY = FloorDivide((int)Math.Max((long)origin.y - maxRadius, int.MinValue), cellSize);
+        int lastCellY = FloorDivide((int)Math.Min((long)origin.y + lastBlockY + maxRadius, int.MaxValue), cellSize);
         int firstCellZ = FloorDivide(origin.z - maxRadius, cellSize);
         int lastCellZ = FloorDivide(origin.z + lastBlock + maxRadius, cellSize);
 
@@ -92,18 +90,19 @@ internal sealed class OreVeins
             int centerX = x * cellSize + Sample(ref state, cellSize);
             long centerY = (long)y * cellSize + Sample(ref state, cellSize);
             int centerZ = z * cellSize + Sample(ref state, cellSize);
-            if (centerY < minHeight || centerY >= maxHeight) continue;
+            if (centerY < int.MinValue || centerY > int.MaxValue || !SpawnsOnFloor(caves.FloorAt(centerY)))
+                continue;
 
             // Existing Ore assets use an exclusive upper radius (or a fixed radius when equal).
             int radius = minRadius + Sample(ref state, Math.Max(1, maxRadius - minRadius));
             noise.SetSeed(unchecked((int)Mix(state + 0x9e3779b9u)));
             var center = new Vector3Int(centerX, (int)centerY, centerZ);
-            FillVein(blocks, origin, center, radius, firstBlockY, lastBlockY, noise);
+            FillVein(blocks, origin, center, radius, lastBlockY, noise);
         }
     }
 
     private void FillVein(BlockType[] blocks, Vector3Int origin, Vector3Int center, int radius,
-        int firstBlockY, int lastBlockY, FastNoiseLite noise)
+        int lastBlockY, FastNoiseLite noise)
     {
         const int lastBlock = ChunkData.ChunkSize - 1;
         int localX = center.x - origin.x;
@@ -111,7 +110,7 @@ internal sealed class OreVeins
         int localZ = center.z - origin.z;
         int firstX = Math.Max(0, localX - radius);
         int lastX = Math.Min(lastBlock, localX + radius);
-        long firstY = Math.Max(firstBlockY, localY - radius);
+        long firstY = Math.Max(0, localY - radius);
         long lastY = Math.Min(lastBlockY, localY + radius);
         int firstZ = Math.Max(0, localZ - radius);
         int lastZ = Math.Min(lastBlock, localZ + radius);

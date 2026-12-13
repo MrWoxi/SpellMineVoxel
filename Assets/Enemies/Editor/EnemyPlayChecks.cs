@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using SpellMineVoxel.Enemies;
+using SpellMineVoxel.Enemies.Navigation;
 using Object = UnityEngine.Object;
 
 // Run from an isolated batch Editor with -executeMethod EnemyPlayChecks.Run (without -quit).
@@ -42,14 +43,28 @@ public static class EnemyPlayChecks
         Require(encounter != null, "Missing encounter in SampleScene");
         var settings = new SerializedObject(encounter);
         var order = settings.FindProperty("spawnOrder");
-        Require(settings.FindProperty("maximumEnemies").intValue == 50 &&
+        Require(settings.FindProperty("maximumEnemies").intValue == 1000 &&
             settings.FindProperty("playerCamera").objectReferenceValue is Camera &&
-            settings.FindProperty("enemiesPerWave").intValue > 1 &&
+            settings.FindProperty("minimumRadius").floatValue == 15 &&
+            settings.FindProperty("maximumRadius").floatValue == 96 &&
+            settings.FindProperty("offscreenDespawnRadius").floatValue >= 96 &&
+            settings.FindProperty("spawnInterval").floatValue == 10 &&
             settings.FindProperty("player").objectReferenceValue != null && order.arraySize == 3 &&
             order.GetArrayElementAtIndex(0).objectReferenceValue == Prefab("Swordsman") &&
             order.GetArrayElementAtIndex(1).objectReferenceValue == Prefab("Bomber") &&
             order.GetArrayElementAtIndex(2).objectReferenceValue == Prefab("Archer"), "SampleScene references or limit");
-        Debug.Log("PASS SampleScene camera, wave settings and capacity 50");
+        Require(encounter.PopulationLimit(0) == 0 && encounter.PopulationLimit(99) == 0 &&
+            encounter.PopulationLimit(100) == 2 && encounter.PopulationLimit(199) == 2 &&
+            encounter.PopulationLimit(5100) == 51 && encounter.PopulationLimit(10000) == 100 &&
+            encounter.PopulationLimit(505000) == 550 && encounter.PopulationLimit(1000000) == 1000 &&
+            encounter.PopulationLimit(long.MaxValue) == 1000, "Mining thresholds");
+        float[] rates = { 0, 0.5f, 1, 2, 3, 4, 5 };
+        for (int i = 0; i < rates.Length; i++)
+            Require(encounter.RateMultiplier(i) == rates[i], "Spawn rate on floor " + i);
+        Require(encounter.FloorLimit(0) == 0 && encounter.FloorLimit(1) == 2 &&
+            encounter.FloorLimit(2) == 3 && encounter.FloorLimit(20) == 12 && encounter.FloorLimit(30) == 12 &&
+            encounter.RateMultiplier(20) == 5 && encounter.RateMultiplier(30) == 5, "Cave population bounds");
+        Debug.Log("PASS SampleScene camera, depth pacing and mining limits");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         StartChecks(false);
     }
@@ -61,6 +76,22 @@ public static class EnemyPlayChecks
         StartChecks(true);
     }
 
+    public static Vector3 CheckLowerFloor(Vector3 playerFeet)
+    {
+        int floor = CaveSpawn.Floor(playerFeet);
+        Require(floor > 0, "Start the probe underground");
+        var planner = new EnemySpawnPlanner(new PhysicsNavigationWorld(1), 1);
+        for (int i = 0; i < 12; ++i)
+        {
+            if (!planner.TryFindGuard(playerFeet, floor + 1, 15, 96, null, out var feet)) continue;
+            float distance = Vector3.Distance(feet, playerFeet);
+            Require(CaveSpawn.Floor(feet) == floor + 1 && feet.y < playerFeet.y &&
+                distance >= 15 && distance <= 96, "Guard landed outside the next depth band");
+            return feet;
+        }
+        throw new InvalidOperationException("No loaded, free lower-floor support in range of " + playerFeet);
+    }
+
     private static void StartChecks(bool mine)
     {
         SessionState.SetBool(MineCheck, mine);
@@ -68,11 +99,22 @@ public static class EnemyPlayChecks
         EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
     }
 
+    // Both fixtures start on the surface. Simulate a mature session without changing inventory.
+    private static void ConfigureSurfaceTest(SerializedObject config, PlayerStats stats)
+    {
+        typeof(PlayerStats).GetProperty(nameof(PlayerStats.TotalBlocksMined)).SetValue(stats, 10000L);
+        config.FindProperty("floorMultipliers").GetArrayElementAtIndex(0).floatValue = 1;
+    }
+
     private static IEnumerator CheckGeneratedMine()
     {
         var encounter = Object.FindAnyObjectByType<EnemyEncounter>();
         Require(encounter != null && encounter.Factory != null, "SampleScene encounter failed to initialize");
         var stats = encounter.Target.GetComponent<PlayerStats>();
+        var testConfig = new SerializedObject(encounter);
+        ConfigureSurfaceTest(testConfig, stats);
+        testConfig.FindProperty("spawnInterval").floatValue = 0.5f;
+        testConfig.ApplyModifiedPropertiesWithoutUndo();
         stats.MaxHp = 10000;
         stats.Hp = stats.MaxHp;
         var types = new HashSet<EnemyKind>();
@@ -298,6 +340,8 @@ public static class EnemyPlayChecks
     {
         var config = new SerializedObject(encounter);
         config.FindProperty("despawnDelay").floatValue = 0.9f;
+        config.FindProperty("offscreenDespawnRadius").floatValue = 7;
+        config.FindProperty("despawnRadius").floatValue = 42;
         config.ApplyModifiedPropertiesWithoutUndo();
         var enemy = encounter.Factory.Spawn(Prefab("Archer"), new Vector3(0, 0.06f, 18));
         camera.transform.localRotation = Quaternion.Euler(0, 180, 0);
@@ -493,11 +537,12 @@ public static class EnemyPlayChecks
         var config = new SerializedObject(encounter);
         config.FindProperty("player").objectReferenceValue = stats;
         config.FindProperty("playerCamera").objectReferenceValue = camera;
-        config.FindProperty("firstSpawnDelay").floatValue = 0.1f;
-        Require(config.FindProperty("maximumEnemies").intValue == 50, "Default encounter capacity");
+        config.FindProperty("maximumRadius").floatValue = 25;
+        ConfigureSurfaceTest(config, stats);
+        Require(config.FindProperty("maximumEnemies").intValue == 1000, "Default encounter capacity");
+        config.FindProperty("maximumEnemies").intValue = 50;
         // Accelerate the schedule in this temporary fixture only.
         config.FindProperty("spawnInterval").floatValue = 0.04f;
-        config.FindProperty("spawnSpacing").floatValue = 0.04f;
         config.FindProperty("spawnRetryDelay").floatValue = 0.08f;
         var order = config.FindProperty("spawnOrder");
         order.arraySize = 1;
@@ -509,8 +554,7 @@ public static class EnemyPlayChecks
         while (capacity.MoveNext()) yield return null;
         host.SetActive(false);
         config.Update();
-        config.FindProperty("spawnInterval").floatValue = 60;
-        config.FindProperty("enemiesPerWave").intValue = 1;
+        config.FindProperty("spawnInterval").floatValue = 0.1f;
         config.ApplyModifiedPropertiesWithoutUndo();
         stats.MaxHp = maxHp;
         stats.Hp = stats.MaxHp;
@@ -525,9 +569,12 @@ public static class EnemyPlayChecks
         float until = Time.time + 2;
         while (factory.Count == 0 && Time.time < until) yield return null;
         Require(factory.Count == 1, "Spawner did not create an enemy");
+        config.Update();
+        config.FindProperty("floorMultipliers").GetArrayElementAtIndex(0).floatValue = 0;
+        config.ApplyModifiedPropertiesWithoutUndo();
         var guard = host.GetComponentInChildren<EnemyAgent>();
         float distance = Vector3.Distance(guard.transform.position, encounter.Target.Feet);
-        Require(distance >= 8.5f && distance <= 20.1f, "Unexpected spawn distance " + distance);
+        Require(distance >= 14.5f && distance <= 25.1f, "Unexpected spawn distance " + distance);
         until = Time.time + 10;
         while (stats.Hp == stats.MaxHp && Time.time < until) yield return null;
         Require(stats.Hp == stats.MaxHp - guard.Definition.damage, "Swordsman did not reach player and hit once");

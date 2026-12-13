@@ -105,7 +105,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WandAnimator
   animator: {fileID: 0}
-  wandEffect: {fileID: 0}
   MagicAudioPrefab: {fileID: 7531031316667324317, guid: 932e7513bb59fa045ba009ac992a4ebb, type: 3}
 --- !u!114 &6870103159438729079
 MonoBehaviour:

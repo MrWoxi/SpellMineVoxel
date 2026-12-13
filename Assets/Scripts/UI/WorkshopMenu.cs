@@ -11,13 +11,13 @@ internal sealed class WorkshopMenu : MonoBehaviour
     private AstralSkillView astralTree;
     private AstralOreProgress astralProgress;
     private PlayerStats stats;
-    private Workshop workshop;
+    private Func<bool> canTrade;
     private Action requestClose;
     private RectTransform overlay;
     private GameObject hint;
     private bool subscribed;
 
-    internal static WorkshopMenu Create(PlayerStats stats, Workshop workshop, Action requestClose)
+    internal static WorkshopMenu Create(PlayerStats stats, Func<bool> canTrade, Action requestClose)
     {
         var root = new GameObject("WorkshopCanvas", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -32,21 +32,21 @@ internal sealed class WorkshopMenu : MonoBehaviour
 
         var menu = root.AddComponent<WorkshopMenu>();
         menu.stats = stats;
-        menu.workshop = workshop;
+        menu.canTrade = canTrade;
         menu.astralProgress = new AstralOreProgress(stats, menu.CanPurchaseHere);
         menu.requestClose = requestClose;
 
         var theme = Resources.Load<WorkshopTheme>("WorkshopTheme");
         var hintPanel = Panel("WorkshopHint", root.transform, new Color32(23, 31, 47, 235));
         hintPanel.anchorMin = hintPanel.anchorMax = new Vector2(0.5f, 0.19f);
-        hintPanel.sizeDelta = new Vector2(205f, 42f);
+        hintPanel.sizeDelta = new Vector2(245f, 42f);
         var label = new GameObject("HintText", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         label.transform.SetParent(hintPanel, false);
         Fill(label.rectTransform);
         label.font = theme.Font;
         label.fontSize = 21;
         label.color = WorkshopCounter.Gold;
-        label.text = "E   Мастерская";
+        label.text = "E   Поговорить с гоблином";
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         menu.hint = hintPanel.gameObject;
@@ -55,7 +55,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
         menu.overlay = Panel("Overlay", root.transform, new Color32(7, 11, 20, 218));
         Fill(menu.overlay);
         menu.overlay.GetComponent<UnityEngine.UI.Image>().raycastTarget = true;
-        var exchange = new OreExchange(stats, workshop, menu.astralProgress);
+        var exchange = new OreExchange(stats, menu.CanPurchaseHere, menu.astralProgress);
         menu.counter = new WorkshopCounter(menu.overlay, theme, stats, exchange,
             menu.CanPurchaseHere, menu.OpenTree, requestClose);
         menu.overlay.gameObject.SetActive(false);
@@ -146,7 +146,7 @@ internal sealed class WorkshopMenu : MonoBehaviour
         astralTree.Focus();
     }
 
-    private bool CanPurchaseHere() => subscribed && workshop != null && workshop.CanInteract(stats);
+    private bool CanPurchaseHere() => subscribed && canTrade();
 
     private void EnsureEventSystem()
     {

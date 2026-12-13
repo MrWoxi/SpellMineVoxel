@@ -16,12 +16,35 @@ namespace SpellMineVoxel.Enemies
         private readonly List<Entry> enemies = new List<Entry>();
         public int Count => enemies.Count;
         public bool IsFull => Count >= capacity;
+        internal event System.Action<Vector3, int> GuardLost;
 
         private sealed class Entry
         {
             public readonly EnemyAgent Agent;
+            public readonly Vector3 Home;
+            public readonly int Floor;
             public float RemoveAt = float.PositiveInfinity;
-            public Entry(EnemyAgent agent) => Agent = agent;
+            public Entry(EnemyAgent agent)
+            {
+                Agent = agent;
+                Home = agent.transform.position;
+                Floor = CaveSpawn.Floor(Home);
+            }
+        }
+
+        internal int GuardsOn(int floor)
+        {
+            int count = 0;
+            foreach (var entry in enemies)
+                if (entry.Floor == floor) count++;
+            return count;
+        }
+
+        internal bool NearGuard(Vector3 point, float spacing)
+        {
+            foreach (var entry in enemies)
+                if ((entry.Home - point).sqrMagnitude < spacing * spacing) return true;
+            return false;
         }
 
         public EnemyFactory(Transform root, PlayerCombatTarget target, EnemyPathService paths,
@@ -75,7 +98,10 @@ namespace SpellMineVoxel.Enemies
             for (int i = enemies.Count - 1; i >= 0; i--)
             {
                 if (enemies[i].Agent != enemy) continue;
+                var entry = enemies[i];
                 enemies.RemoveAt(i);
+                // Distance cleanup and encounter reset unsubscribe before despawning.
+                GuardLost?.Invoke(entry.Home, entry.Floor);
                 break;
             }
         }

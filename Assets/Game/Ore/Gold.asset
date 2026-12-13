@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Ore
   BlockType: 13
   SellSize: 16
-  MinHeight: -100
-  MaxHeight: -30
+  FirstCaveFloor: 2
   MinRadius: 4
   MaxRadius: 10
   Chance: 25
