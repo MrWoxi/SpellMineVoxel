@@ -7,7 +7,6 @@ public class WandAnimator : MonoBehaviour
 
     private static readonly int DefaultState = Animator.StringToHash("Base Layer.Default");
     private static readonly int LeftState = Animator.StringToHash("Base Layer.Left");
-    private static readonly int RightState = Animator.StringToHash("Base Layer.Right");
     private static readonly int CastPlaybackRate = Animator.StringToHash("CastPlaybackRate");
 
     private bool CanAnimate => isActiveAndEnabled && animator != null && animator.isActiveAndEnabled &&
@@ -19,11 +18,11 @@ public class WandAnimator : MonoBehaviour
             animator = GetComponent<Animator>();
     }
 
-    public void PlayCast(bool right, float playbackRate)
+    public void PlayCast(float playbackRate)
     {
         if (!CanAnimate) return;
         animator.SetFloat(CastPlaybackRate, playbackRate);
-        animator.Play(right ? RightState : LeftState, 0, 0f);
+        animator.Play(LeftState, 0, 0f);
     }
 
     public void ResetPose()

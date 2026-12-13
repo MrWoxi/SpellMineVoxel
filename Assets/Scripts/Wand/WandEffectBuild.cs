@@ -1,13 +1,9 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 public class WandEffectBuild : WandEffect
 {
     [SerializeField] GameObject fireBallPrefab;
     [SerializeField] float forwardOffset = 1f;
-
-    FireBallData fireBallData;
-    readonly List<FireBallEffect> activeFireBalls = new List<FireBallEffect>();
 
     public override void EffectLeft()
     {
@@ -21,22 +17,9 @@ public class WandEffectBuild : WandEffect
         Vector3 shootDirection = (aimPoint - spawnPosition).normalized;
 
         GameObject fireBall = Instantiate(fireBallPrefab, spawnPosition, Quaternion.LookRotation(shootDirection));
-        fireBallData = fireBall.GetComponent<FireBallData>();
-        activeFireBalls.Add(fireBall.GetComponent<FireBallEffect>());
+        var fireBallData = fireBall.GetComponent<FireBallData>();
 
         Vector3 direction = ray.direction.normalized;
         fireBall.GetComponent<Rigidbody>().linearVelocity = direction * fireBallData.Speed;
-    }
-
-    public override void EffectRight()
-    {
-        for (int i = 0; i < activeFireBalls.Count; i++)
-        {
-            if (activeFireBalls[i] != null)
-            {
-                activeFireBalls[i].ExplodeAndDestroy(activeFireBalls[i].transform.position, false);
-            }
-        }
-        activeFireBalls.Clear();
     }
 }

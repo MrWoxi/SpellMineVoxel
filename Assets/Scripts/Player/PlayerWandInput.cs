@@ -10,7 +10,6 @@ public class PlayerWandInput : MonoBehaviour
 
     [Header("Spell Cast")]
     [SerializeField, Min(0f)] private float fireballCastDelay = 0.08f;
-    [SerializeField, Min(0f)] private float stoneCastDelay = 0.06f;
 
     [Header("Goblin Trader")]
     [SerializeField, Min(0.1f)] private float traderSpawnInterval = 30f;
@@ -36,18 +35,12 @@ public class PlayerWandInput : MonoBehaviour
     private float previousTimeScale;
     private bool resumeController;
     private bool deathLocked;
-    private CastInput leftCast;
-    private CastInput rightCast;
+    private bool fireHeld;
+    private bool firePressed;
+    private double? releaseTime;
     private bool IsAlive => !deathLocked && stats != null && stats.Hp > 0f;
     private bool CanCast => isActiveAndEnabled && IsAlive && Time.timeScale > 0f && !menuOpen &&
         wandEffect != null && wandEffect.isActiveAndEnabled;
-
-    private struct CastInput
-    {
-        public bool Held;
-        public bool Pressed;
-        public double? ReleaseTime;
-    }
 
     private void Awake()
     {
@@ -69,8 +62,6 @@ public class PlayerWandInput : MonoBehaviour
     {
         inputActions.Player.MouseLeft.performed += OnLeftClick;
         inputActions.Player.MouseLeft.canceled += OnLeftRelease;
-        inputActions.Player.MouseRight.performed += OnRightClick;
-        inputActions.Player.MouseRight.canceled += OnRightRelease;
         inputActions.Player.Interact.started += OnClickKeyE;
         inputActions.Player.Enable();
     }
@@ -151,8 +142,6 @@ public class PlayerWandInput : MonoBehaviour
     {
         inputActions.Player.MouseLeft.performed -= OnLeftClick;
         inputActions.Player.MouseLeft.canceled -= OnLeftRelease;
-        inputActions.Player.MouseRight.performed -= OnRightClick;
-        inputActions.Player.MouseRight.canceled -= OnRightRelease;
         inputActions.Player.Interact.started -= OnClickKeyE;
         inputActions.Player.Disable();
         CancelCasts();
@@ -170,65 +159,54 @@ public class PlayerWandInput : MonoBehaviour
         inputActions.Dispose();
     }
 
-    private void OnLeftClick(InputAction.CallbackContext context) => PressCast(ref leftCast);
-    private void OnRightClick(InputAction.CallbackContext context) => PressCast(ref rightCast);
-    private void OnLeftRelease(InputAction.CallbackContext context) => leftCast.Held = false;
-    private void OnRightRelease(InputAction.CallbackContext context) => rightCast.Held = false;
-
-    private void PressCast(ref CastInput cast)
+    private void OnLeftClick(InputAction.CallbackContext context)
     {
         if (!CanCast) return;
-        cast.Held = true;
-        cast.Pressed = true;
+        fireHeld = true;
+        firePressed = true;
     }
+
+    private void OnLeftRelease(InputAction.CallbackContext context) => fireHeld = false;
 
     private void LateUpdate()
     {
         if (!CanCast)
         {
-            if (leftCast.Held || rightCast.Held || leftCast.Pressed || rightCast.Pressed ||
-                leftCast.ReleaseTime.HasValue || rightCast.ReleaseTime.HasValue)
+            if (fireHeld || firePressed || releaseTime.HasValue)
                 CancelCasts();
             return;
         }
 
         double now = Time.timeAsDouble;
-        UpdateCast(ref leftCast, right: false, now: now);
-        if (CanCast) UpdateCast(ref rightCast, right: true, now: now);
-    }
-
-    private void UpdateCast(ref CastInput cast, bool right, double now)
-    {
-        bool pressed = cast.Pressed;
-        cast.Pressed = false;
-        if (!cast.ReleaseTime.HasValue)
+        bool pressed = firePressed;
+        firePressed = false;
+        if (!releaseTime.HasValue)
         {
-            if (!pressed && !cast.Held) return;
-            double delay = right ? stoneCastDelay : fireballCastDelay;
-            double readyTime = right ? wandEffect.NextRightShotTime : wandEffect.NextLeftShotTime;
-            double interval = right ? wandEffect.RightShotInterval : wandEffect.LeftShotInterval;
+            if (!pressed && !fireHeld) return;
+            double delay = fireballCastDelay;
+            double readyTime = wandEffect.NextLeftShotTime;
+            double interval = wandEffect.LeftShotInterval;
             if (!double.IsFinite(delay) || !double.IsFinite(interval) || interval <= 0.0) return;
             delay = Math.Max(0.0, delay);
-            if (now + delay < readyTime || !(right ? wandEffect.CanPrepareRight() : wandEffect.CanPrepareLeft())) return;
+            if (now + delay < readyTime || !wandEffect.CanPrepareLeft()) return;
 
             // Start the next windup during recovery so holding fire preserves the spell's cadence.
-            cast.ReleaseTime = !pressed && now < readyTime ? readyTime : now + delay;
+            releaseTime = !pressed && now < readyTime ? readyTime : now + delay;
             if (wandAnimator != null)
-                wandAnimator.PlayCast(right, (float)Math.Max(1.0, 1.0 / interval));
+                wandAnimator.PlayCast((float)Math.Max(1.0, 1.0 / interval));
         }
 
-        if (now < cast.ReleaseTime.Value) return;
-        cast.ReleaseTime = null;
-        if (right)
-            wandEffect.TryEffectRight();
-        else if (wandEffect.TryEffectLeft() && CanCast && wandAnimator != null)
+        if (now < releaseTime.Value) return;
+        releaseTime = null;
+        if (wandEffect.TryEffectLeft() && CanCast && wandAnimator != null)
             wandAnimator.PlayFireballAudio();
     }
 
     private void CancelCasts()
     {
-        leftCast = default;
-        rightCast = default;
+        fireHeld = false;
+        firePressed = false;
+        releaseTime = null;
         if (wandAnimator != null)
             wandAnimator.ResetPose();
     }
@@ -282,16 +260,13 @@ public class PlayerWandInput : MonoBehaviour
         return true;
     }
 
-    internal void SetDeathLocked(bool locked)
+    internal void LockForDeath()
     {
-        if (deathLocked == locked) return;
-        deathLocked = locked;
-        if (locked)
-        {
-            CancelCasts();
-            CloseWorkshop();
-            if (menu != null) menu.SetHintVisible(false);
-        }
+        if (deathLocked) return;
+        deathLocked = true;
+        CancelCasts();
+        CloseWorkshop();
+        if (menu != null) menu.SetHintVisible(false);
     }
 
     internal void CloseWorkshop()

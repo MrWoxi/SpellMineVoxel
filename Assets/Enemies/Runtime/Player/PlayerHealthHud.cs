@@ -13,7 +13,6 @@ namespace SpellMineVoxel.Enemies
         private static readonly Color LowHealth = new Color32(255, 128, 83, 255);
         private static readonly Color DamagePanel = new Color32(108, 33, 39, 248);
         private static readonly Color DamageFlash = new Color32(255, 218, 198, 255);
-        private static readonly Color Gold = new Color32(246, 200, 105, 255);
 
         private readonly GameObject root;
         private readonly UnityEngine.UI.Image panel;
@@ -23,12 +22,10 @@ namespace SpellMineVoxel.Enemies
         private readonly UnityEngine.UI.Image deathFade;
         private readonly Texture2D vignetteTexture;
         private readonly Sprite vignetteSprite;
-        private readonly UnityEngine.UI.Text label;
         private readonly UnityEngine.UI.Text value;
         private float health;
         private float fraction;
         private double hitFlashUntil;
-        private bool showingRespawn;
 
         internal PlayerHealthHud()
         {
@@ -61,7 +58,7 @@ namespace SpellMineVoxel.Enemies
             fill = Image(fillBounds, Health);
 
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label = Text(Rect("HealthLabel", bounds, 13f, 20f, 120f, 30f), font, 17, TextAnchor.MiddleLeft);
+            var label = Text(Rect("HealthLabel", bounds, 13f, 20f, 120f, 30f), font, 17, TextAnchor.MiddleLeft);
             label.text = "Здоровье";
             label.color = Muted;
             value = Text(Rect("HealthValue", bounds, 133f, 20f, 100f, 30f), font, 22, TextAnchor.MiddleRight);
@@ -76,7 +73,7 @@ namespace SpellMineVoxel.Enemies
             health = current;
             hitFlashUntil = 0d;
             SetHealth(current, maximum);
-            UpdateFeedback(false);
+            UpdateFeedback();
             SetScreenFeedback(0f, 0f);
         }
 
@@ -112,18 +109,9 @@ namespace SpellMineVoxel.Enemies
             value.text = $"{Mathf.Ceil(current):0} / {Mathf.Ceil(maximum):0}";
         }
 
-        internal void UpdateFeedback(bool respawnProtected)
+        internal void UpdateFeedback()
         {
-            if (showingRespawn != respawnProtected)
-            {
-                showingRespawn = respawnProtected;
-                label.text = respawnProtected ? "Возрождение" : "Здоровье";
-                label.color = respawnProtected ? Gold : Muted;
-            }
-
             Color baseColor = fraction <= 0.25f ? LowHealth : Health;
-            if (respawnProtected)
-                baseColor = Gold;
 
             float flash = Mathf.Clamp01((float)(hitFlashUntil - Time.unscaledTimeAsDouble) / HitFlashSeconds);
             panel.color = Color.Lerp(Ink, DamagePanel, flash);

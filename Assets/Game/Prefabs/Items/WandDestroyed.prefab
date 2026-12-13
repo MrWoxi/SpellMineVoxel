@@ -289,9 +289,6 @@ MonoBehaviour:
   muzzle: {fileID: 1339812201947758789}
   fireBallPrefab: {fileID: 1885259032962694900, guid: 064299baf65412149838eaff11a6106d, type: 3}
   forwardOffset: 1
-  rockBallPrefab: {fileID: 5697873809196776432, guid: 464843450b0d48208004f587dbe4fc93, type: 3}
-  rockManaCostMultiplier: 0.25
-  rockAimDistance: 100
 --- !u!1 &6552423367589006118
 GameObject:
   m_ObjectHideFlags: 0

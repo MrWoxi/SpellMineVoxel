@@ -47,7 +47,6 @@ public partial class PlayerStats : MonoBehaviour
 
     private double manaRegenResumesAt;
     private readonly Dictionary<BlockType, int> blockCounts = new Dictionary<BlockType, int>();
-    internal int LifeVersion { get; private set; }
 
     public int GetBlockCount(BlockType type) => blockCounts.TryGetValue(type, out int count) ? count : 0;
 
@@ -133,7 +132,6 @@ public partial class PlayerStats : MonoBehaviour
 
             bool died = currentHp > 0f && nextHp == 0f;
             currentHp = nextHp;
-            if (died) LoseCarriedOreAndCoins();
             HpUpdate?.Invoke(currentHp, maxHp);
             if (died) IsDied?.Invoke();
         }
@@ -319,28 +317,16 @@ public partial class PlayerStats : MonoBehaviour
         PlayerTransform = null;
     }
 
-    private void LoseCarriedOreAndCoins()
-    {
-        LifeVersion++;
-        bool oreChanged = false;
-        foreach (BlockType type in Workshop.OreTypes)
-            oreChanged |= blockCounts.Remove(type);
-        bool coinsChanged = sumCoins != 0;
-        sumCoins = 0;
-        if (oreChanged) BlockCountsChanged?.Invoke();
-        if (coinsChanged) CountCoinsUpdate?.Invoke(sumCoins);
-    }
-
-    internal bool CanReceiveMiningRewards(int lifeVersion) =>
-        isActiveAndEnabled && currentHp > 0f && lifeVersion == LifeVersion;
+    internal bool CanReceiveMiningRewards =>
+        MainPlayerStats == this && isActiveAndEnabled && currentHp > 0f;
 
     public long TotalBlocksMined { get; private set; }
 
-    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, int lifeVersion, float impactY)
+    internal void AddMinedBlocks(IReadOnlyDictionary<BlockType, int> minedBlocks, float impactY)
     {
-        if (!CanReceiveMiningRewards(lifeVersion)) return;
+        if (!CanReceiveMiningRewards) return;
 
-        // Count physical blocks before bonus drops. Sales and deaths leave this session total intact.
+        // Count physical blocks before bonus drops for this run.
         foreach (var entry in minedBlocks)
             if (entry.Value > 0) TotalBlocksMined += entry.Value;
         ApplyAstralMiningRewards(minedBlocks, impactY);

@@ -125,7 +125,7 @@ internal static class SpellVoxSettingsUI
         AddKey(font, rounded, move, 2, "Переключить полёт", "Дважды пробел");
         var wand = Section(font, pages[1].transform, "Жезл", 6, contrastSurfaces);
         AddKey(font, rounded, wand, 0, "Выстрел", "ЛКМ");
-        AddKey(font, rounded, wand, 1, "Активировать снаряды", "ПКМ");
+        AddKey(font, rounded, wand, 1, "Непрерывный огонь", "Зажать ЛКМ");
         var menu = Section(font, pages[1].transform, "Меню", 7, contrastSurfaces);
         AddKey(font, rounded, menu, 0, "Пауза", "Esc");
         AddKey(font, rounded, menu, 1, "Перемещение по пунктам", "Стрелки");

@@ -94,15 +94,11 @@ public class ChunkManager : Singleton<ChunkManager>
         }
         return null;
     }
-    public Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse)
-    {
-        PlayerStats miner = PlayerStats.MainPlayerStats;
-        return DestroyBlocksInChunks(worldRadius, worldHitPoint, Forse, miner, miner != null ? miner.LifeVersion : 0);
-    }
+    public Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float Forse) =>
+        DestroyBlocksInChunks(worldRadius, worldHitPoint, Forse, PlayerStats.MainPlayerStats);
 
-    internal Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float force,
-        PlayerStats miner, int miningLife) =>
-        RemoveBlocks(worldRadius, worldHitPoint, force, playerMining: true, miner, miningLife);
+    internal Task DestroyBlocksInChunks(float worldRadius, Vector3 worldHitPoint, float force, PlayerStats miner) =>
+        RemoveBlocks(worldRadius, worldHitPoint, force, playerMining: true, miner);
 
     public Task DestroyBlocksFromEnemyBlast(float worldRadius, Vector3 worldHitPoint) =>
         worldRadius > 0 && float.IsFinite(worldRadius)
@@ -110,10 +106,10 @@ public class ChunkManager : Singleton<ChunkManager>
             : Task.CompletedTask;
 
     private async Task RemoveBlocks(float worldRadius, Vector3 worldHitPoint, float force, bool playerMining,
-        PlayerStats miner = null, int miningLife = 0)
+        PlayerStats miner = null)
     {
         if (worldRadius < 0 || !float.IsFinite(worldRadius)) return;
-        if (playerMining && !CanPublishMining(miner, miningLife)) return;
+        if (playerMining && !CanPublishMining(miner)) return;
 
         Vector3Int centerChunk = Vector3Int.FloorToInt(worldHitPoint);
         int chunkRadius = Mathf.CeilToInt(worldRadius);
@@ -155,7 +151,7 @@ public class ChunkManager : Singleton<ChunkManager>
         try
         {
             var results = await Task.WhenAll(deleteTasks);
-            if (!playerMining) return;
+            if (this == null || !playerMining || !CanPublishMining(miner)) return;
 
             int total = 0;
             var blockCounts = new Dictionary<BlockType, int>();
@@ -171,11 +167,11 @@ public class ChunkManager : Singleton<ChunkManager>
                 }
             }
 
-            if (blockCounts.Count > 0 && CanPublishMining(miner, miningLife))
+            if (blockCounts.Count > 0)
             {
                 var rewards = new ReadOnlyDictionary<BlockType, int>(blockCounts);
-                if (miner != null) miner.AddMinedBlocks(rewards, miningLife, worldHitPoint.y);
-                if (CanPublishMining(miner, miningLife)) BlocksMined?.Invoke(rewards);
+                if (miner != null) miner.AddMinedBlocks(rewards, worldHitPoint.y);
+                if (CanPublishMining(miner)) BlocksMined?.Invoke(rewards);
             }
 
             if (total > 0 && particleManager != null)
@@ -194,18 +190,19 @@ public class ChunkManager : Singleton<ChunkManager>
 
             foreach (var result in results)
             {
-                if (!CanPublishMining(miner, miningLife)) break;
+                if (!CanPublishMining(miner)) break;
                 if (result.deleted > 0) DestroedBlocks?.Invoke(result.deleted);
             }
         }
         finally
         {
-            await RenderChunksAndNeighborsAsync(Chunks);
+            if (this != null) await RenderChunksAndNeighborsAsync(Chunks);
         }
     }
 
-    private static bool CanPublishMining(PlayerStats miner, int miningLife) =>
-        ReferenceEquals(miner, null) || (miner != null && miner.CanReceiveMiningRewards(miningLife));
+    // A caller without a player is valid, a destroyed player from an unloaded scene is not.
+    private static bool CanPublishMining(PlayerStats miner) =>
+        ReferenceEquals(miner, null) || (miner != null && miner.CanReceiveMiningRewards);
 
     public async Task BuildBlocksInChunks(float worldRadius, Vector3 worldHitPoint)
     {

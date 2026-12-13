@@ -8,15 +8,8 @@ public class WandEffectDestroyed : WandEffect
     [SerializeField] GameObject fireBallPrefab;
     [SerializeField] float forwardOffset = 1f;
 
-    [Header("Stone Shot")]
-    [SerializeField] private RockBall rockBallPrefab;
-    [SerializeField, Min(0f)] private float rockManaCostMultiplier = 0.25f;
-    [SerializeField, Min(1f)] private float rockAimDistance = 100f;
-
     readonly List<FireBallEffect> activeFireBalls = new List<FireBallEffect>();
-    bool castingRock;
     int paidShotsSinceNova;
-    int novaLife;
     const float BurstDelay = 0.2f;
     const float EchoDelay = 0.3f;
 
@@ -53,21 +46,15 @@ public class WandEffectDestroyed : WandEffect
 
         // ManaUpdate listeners can synchronously call back into the wand.
         NextLeftShotTime = Time.timeAsDouble + LeftShotInterval;
-        int castingLife = playerStats.LifeVersion;
         if (!playerStats.TrySpendMana(prefabData.Cost))
         {
             NextLeftShotTime = Time.timeAsDouble;
             return false;
         }
-        if (!SameLife(castingLife)) return true;
+        if (!CasterAlive) return true;
 
         int nova = playerStats.AstralRank("nova");
         float radius = playerStats.RadiusAttack;
-        if (novaLife != castingLife)
-        {
-            novaLife = castingLife;
-            paidShotsSinceNova = 0;
-        }
         if (nova > 0 && ++paidShotsSinceNova >= 12 - 2 * nova)
         {
             paidShotsSinceNova = 0;
@@ -89,27 +76,26 @@ public class WandEffectDestroyed : WandEffect
         {
             firstImpact = (point, normal, blastRadius) =>
             {
-                if (this == null || !gameObject.activeInHierarchy || !SameLife(castingLife)) return;
+                if (this == null || !gameObject.activeInHierarchy || !CasterAlive) return;
                 if (shards > 0) SpawnShards(prefabData, point, normal, blastRadius, speed, projectileRadius, shards);
-                if (echoes > 0) StartCoroutine(RepeatExplosion(prefabData, point, normal, blastRadius, echoes, castingLife));
+                if (echoes > 0) StartCoroutine(RepeatExplosion(prefabData, point, normal, blastRadius, echoes));
             };
         }
 
         LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, bounces, 0f, firstImpact);
         for (int pair = 1; pair <= pairs; pair++)
         {
-            if (!SameLife(castingLife)) break;
+            if (!CasterAlive) break;
             LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, 0, -6f * pair);
-            if (!SameLife(castingLife)) break;
+            if (!CasterAlive) break;
             LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, accelerationStep, 0, 6f * pair);
         }
-        if (bursts > 0 && SameLife(castingLife))
-            StartCoroutine(FireBurst(prefabData, projectileRadius, impactMask, playerStats.RadiusAttack, speed, bursts, castingLife));
+        if (bursts > 0 && CasterAlive)
+            StartCoroutine(FireBurst(prefabData, projectileRadius, impactMask, playerStats.RadiusAttack, speed, bursts));
         return true;
     }
 
-    private bool SameLife(int castingLife) =>
-        playerStats != null && playerStats.isActiveAndEnabled && playerStats.Hp > 0f && playerStats.LifeVersion == castingLife;
+    private bool CasterAlive => playerStats != null && playerStats.isActiveAndEnabled && playerStats.Hp > 0f;
 
     private void LaunchAimed(FireBallData prefabData, float projectileRadius, int impactMask, float radius,
         float speed, float accelerationStep, int bounces, float yaw, Action<Vector3, Vector3, float> firstImpact = null)
@@ -166,26 +152,26 @@ public class WandEffectDestroyed : WandEffect
     }
 
     private IEnumerator FireBurst(FireBallData prefabData, float projectileRadius, int impactMask,
-        float radius, float speed, int count, int castingLife)
+        float radius, float speed, int count)
     {
         var delay = new WaitForSeconds(BurstDelay);
         for (int i = 0; i < count; i++)
         {
             yield return delay;
-            if (!SameLife(castingLife) || muzzle == null || mainCamera == null)
+            if (!CasterAlive || muzzle == null || mainCamera == null)
                 yield break;
             LaunchAimed(prefabData, projectileRadius, impactMask, radius, speed, 0f, 0, 0f);
         }
     }
 
     private IEnumerator RepeatExplosion(FireBallData prefabData, Vector3 point, Vector3 normal, float radius,
-        int count, int castingLife)
+        int count)
     {
         var delay = new WaitForSeconds(EchoDelay);
         for (int i = 1; i <= count; i++)
         {
             yield return delay;
-            if (!SameLife(castingLife)) yield break;
+            if (!CasterAlive) yield break;
 
             var center = point - normal * (3f * i);
             // Instantiate only for the existing damage/terrain/particles path; never launch a live echo projectile.
@@ -224,71 +210,5 @@ public class WandEffectDestroyed : WandEffect
     {
         Vector3 scale = collider.transform.lossyScale;
         return collider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
-    }
-
-    public override bool CanPrepareRight() => TryGetRockManaCost(out _);
-
-    private bool TryGetRockManaCost(out float manaCost)
-    {
-        manaCost = 0f;
-        if (!isActiveAndEnabled || castingRock || playerStats == null || !playerStats.isActiveAndEnabled || playerStats.Hp <= 0f
-            || mainCamera == null || muzzle == null || !IsPositiveFinite(rockAimDistance) || !float.IsFinite(forwardOffset)
-            || rockBallPrefab == null || !rockBallPrefab.CanLaunch
-            || fireBallPrefab == null || !fireBallPrefab.TryGetComponent(out FireBallData fireBallData)
-            || !float.IsFinite(fireBallData.Cost) || fireBallData.Cost < 0f
-            || !float.IsFinite(rockManaCostMultiplier) || rockManaCostMultiplier < 0f)
-            return false;
-
-        manaCost = fireBallData.Cost * rockManaCostMultiplier;
-        return playerStats.CanSpendMana(manaCost);
-    }
-
-    public override void EffectRight() => TryEffectRight();
-
-    public override bool TryEffectRight()
-    {
-        if (Time.timeAsDouble < NextRightShotTime || !TryGetRockManaCost(out float manaCost)) return false;
-
-        int castingLife = playerStats.LifeVersion;
-        NextRightShotTime = Time.timeAsDouble + RightShotInterval;
-        castingRock = true;
-        try
-        {
-            if (!playerStats.TrySpendMana(manaCost))
-            {
-                NextRightShotTime = Time.timeAsDouble;
-                return false;
-            }
-            if (isActiveAndEnabled && SameLife(castingLife) && mainCamera != null && muzzle != null)
-                LaunchRock();
-            return true;
-        }
-        finally
-        {
-            castingRock = false;
-        }
-    }
-
-    private void LaunchRock()
-    {
-        Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
-        int impactMask = rockBallPrefab.ImpactMask;
-        float projectileRadius = rockBallPrefab.WorldRadius;
-        bool aimHit = Physics.Raycast(ray, out RaycastHit target, rockAimDistance, impactMask, QueryTriggerInteraction.Ignore);
-        Vector3 aimPoint = aimHit ? target.point : ray.GetPoint(rockAimDistance);
-        Vector3 launchOffset = muzzle.forward * forwardOffset;
-        Vector3 spawnPosition = muzzle.position + launchOffset;
-        Vector3 direction = (aimPoint - spawnPosition).normalized;
-        if (Vector3.Dot(direction, ray.direction) <= 0f)
-            direction = ray.direction;
-
-        RockBall rock = Instantiate(rockBallPrefab, spawnPosition, Quaternion.LookRotation(direction));
-        if (rock.TryHitOverlap(muzzle.position)) return;
-        if (TryGetMuzzleImpact(launchOffset, projectileRadius, impactMask, out RaycastHit muzzleHit))
-            rock.Hit(muzzleHit.collider, muzzleHit.point);
-        else if (aimHit && Vector3.Dot(aimPoint - spawnPosition, ray.direction) <= projectileRadius)
-            rock.Hit(target.collider, target.point);
-        else
-            rock.Launch(direction);
     }
 }
