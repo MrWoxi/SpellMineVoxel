@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 [DefaultExecutionOrder(1)]
 [RequireComponent(typeof(PlayerStats))]
@@ -14,6 +15,7 @@ public class PlayerUI : MonoBehaviour
     private PlayerHudView hud;
     private PlayerScanner scanner;
     private float nextExpeditionRefresh;
+    private bool inventoryVisible;
 
     private void Awake()
     {
@@ -43,6 +45,11 @@ public class PlayerUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (GameStateController.Current != GameState.Gameplay || playerStats.Hp <= 0f)
+            SetInventoryVisible(false);
+        else if (Keyboard.current?.rKey.wasPressedThisFrame == true)
+            SetInventoryVisible(!inventoryVisible);
+
         bool showExpedition = playerController != null && scanner.HasExpedition;
         hud.SetExpeditionActive(showExpedition);
         if (!showExpedition) return;
@@ -68,6 +75,7 @@ public class PlayerUI : MonoBehaviour
     private void OnDisable()
     {
         if (hud == null) return;
+        SetInventoryVisible(false);
         playerStats.BlockCountsChanged -= UpdateInventory;
         playerStats.CoinsChanged -= hud.SetCoins;
         playerStats.HealthChanged -= hud.SetHealth;
@@ -77,6 +85,13 @@ public class PlayerUI : MonoBehaviour
     }
 
     private void OnDestroy() => hud?.Destroy();
+
+    private void SetInventoryVisible(bool visible)
+    {
+        if (inventoryVisible == visible) return;
+        inventoryVisible = visible;
+        hud.SetInventoryVisible(visible);
+    }
 
     private void UpdateInventory()
     {

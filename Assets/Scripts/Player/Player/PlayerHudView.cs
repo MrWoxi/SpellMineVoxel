@@ -11,17 +11,17 @@ internal sealed class PlayerHudView
     private const float StackWidth = 142f;
     private const float RowHeight = 46f;
     private const float IconSize = 36f;
-    private const float GaugeWidth = 408f;
-    private const float GaugeTextureScale = GaugeWidth / 1770f;
-    private const float GaugeHeight = GaugeTextureScale * 140f;
-    private const float GaugeSpacing = 5f;
+    private const float PanelWidth = 480f;
+    // The HUD artwork uses a 200 x 48 grid at 26% of a 1920-wide reference canvas.
+    private const float Unit = 2.5f;
+    private static readonly Color Ink = new Color32(46, 34, 47, 255);
+    private static readonly Color Track = new Color32(62, 53, 70, 255);
     private static readonly Color GoldText = new Color32(255, 224, 155, 255);
 
     private readonly GameObject root;
-    private readonly UnityEngine.UI.Image healthFill;
-    private readonly UnityEngine.UI.Image manaFill;
-    private readonly UnityEngine.UI.Image flightFill;
-    private readonly TMP_Text coins;
+    private readonly RectTransform healthFill, manaFill, flightFill;
+    private readonly TMP_Text coins, miningLevel;
+    private readonly GameObject inventoryPanel;
     private readonly List<InventoryRow> inventory = new();
     private readonly GameObject expedition, aim;
     private readonly TMP_Text status, progress, bearing, chanceText;
@@ -36,23 +36,40 @@ internal sealed class PlayerHudView
             CanvasScaler.ScreenMatchMode.Expand, receivesInput: false);
         var rect = (RectTransform)root.transform;
 
-        var emptyTrack = Load("EmptyTrack");
-        healthFill = BuildGauge(rect, "Hp", Margin, 42, 67, emptyTrack, new Color32(212, 42, 30, 255));
-        manaFill = BuildGauge(rect, "Mana", Margin + GaugeHeight + GaugeSpacing, 36, 66, emptyTrack,
-            new Color32(24, 178, 215, 255));
-        if (hasFlight)
-            flightFill = BuildGauge(rect, "Flight", Margin + (GaugeHeight + GaugeSpacing) * 2f, 36, 66, emptyTrack,
-                new Color32(168, 102, 235, 255));
+        var hud = UIFactory.TopLeftRect(rect, "Lines", 34, 26, 200 * Unit, 48 * Unit);
+        Art(hud, "Portrait", 19, 0, 38, 46);
+        Art(hud, "Bag", 0, 10, 19, 20);
+        Box(hud, "KeyFrame", 4, 31, 11, 10, Ink);
+        var key = Box(hud, "Key", 5, 32, 9, 8, new Color32(98, 85, 101, 255));
+        Counter(key, "Binding", 0, font).text = "R";
 
-        var panel = UIFactory.CreateRect("Expedition", rect, Vector2.up, Vector2.up,
-            new Vector2(Margin, -Margin - 3 * (GaugeHeight + GaugeSpacing) - 6), new Vector2(GaugeWidth, 105));
+        var level = Box(hud, "Mining", 59, 1, 39, 11, Ink);
+        Art(level, "Pick", 2, 1, 9, 9);
+        miningLevel = Counter(level, "Level", 11, font);
+        miningLevel.text = $"0/{AstralSkillCatalog.MaxMiningLevel}";
+
+        var wallet = Box(hud, "Coins", 100, 1, 35, 11, Ink);
+        var coinIcon = GridRect(wallet, "CoinIcon", 2, 1, 9, 9);
+        UIFactory.AddImage(coinIcon, Color.white, Resources.Load<Sprite>(ArtPath + "Coin")).preserveAspect = true;
+        coins = Counter(wallet, "CoinCount", 11, font);
+
+        healthFill = BuildGauge(hud, "Health", 14, new Color32(232, 59, 59, 255), new Color32(246, 129, 129, 255));
+        manaFill = BuildGauge(hud, "Mana", 25, new Color32(168, 132, 243, 255), new Color32(234, 173, 237, 255));
+        if (hasFlight)
+            flightFill = BuildGauge(hud, "Stamina", 36, new Color32(251, 185, 84, 255), new Color32(251, 255, 134, 255));
+
+        var stock = UIFactory.CreateRect("Inventory", rect);
+        UIFactory.Stretch(stock);
+        inventoryPanel = stock.gameObject;
+        inventoryPanel.SetActive(false);
+        var panel = UIFactory.TopLeftRect(stock, "Expedition", 34, 158, PanelWidth, 105);
         expedition = panel.gameObject;
         UIFactory.AddImage(panel, new Color32(19, 17, 31, 175));
         UIFactory.AddImage(UIFactory.CreateRect("Accent", panel, Vector2.up, Vector2.up, Vector2.zero,
             new Vector2(4, 105)), GoldText);
-        status = Label(panel, "Status", 15, -5, GaugeWidth - 28, GoldText, 24, font);
-        progress = Label(panel, "Progress", 15, -37, GaugeWidth - 28, Color.white, 24, font);
-        bearing = Label(panel, "Core", 15, -69, GaugeWidth - 28, new Color32(150, 233, 255, 255), 24, font);
+        status = Label(panel, "Status", 15, -5, PanelWidth - 28, GoldText, 24, font);
+        progress = Label(panel, "Progress", 15, -37, PanelWidth - 28, Color.white, 24, font);
+        bearing = Label(panel, "Core", 15, -69, PanelWidth - 28, new Color32(150, 233, 255, 255), 24, font);
         var center = Vector2.one * .5f;
         var reticle = UIFactory.CreateRect("Aim", rect, center, center, Vector2.zero, Vector2.one * 10);
         aim = reticle.gameObject;
@@ -62,15 +79,11 @@ internal sealed class PlayerHudView
         chanceText.alignment = TextAlignmentOptions.Center;
         chanceText.text = string.Empty;
 
-        RectTransform coinRow = TopRightRow("Coins", rect, Margin);
-        Icon("CoinIcon", coinRow, Load("Coin"));
-        coins = Count(coinRow, "CoinCount", GoldText, 31, font);
-
         foreach (BlockType type in Enum.GetValues(typeof(BlockType)))
         {
             if (type is BlockType.Air or BlockType.Error) continue;
 
-            var row = TopRightRow("InventoryRow_" + type, rect, Margin + RowHeight);
+            var row = TopRightRow("InventoryRow_" + type, stock, Margin);
             Icon("MaterialIcon", row, BlockIcons.Get(type));
             inventory.Add(new InventoryRow(type, row, Count(row, "Count", Color.white, 29, font)));
             row.gameObject.SetActive(false);
@@ -92,6 +105,7 @@ internal sealed class PlayerHudView
     {
         if (lastStatus == (floor, level)) return;
         lastStatus = (floor, level);
+        miningLevel.text = $"{level}/{AstralSkillCatalog.MaxMiningLevel}";
         string depth = floor == 0 ? "Поверхность" : $"Этаж {floor}";
         status.text = $"{depth}   Уровень добычи {level}/{AstralSkillCatalog.MaxMiningLevel}";
     }
@@ -142,7 +156,16 @@ internal sealed class PlayerHudView
         if (root != null) UnityEngine.Object.Destroy(root);
     }
 
-    public void SetCoins(int value) => coins.SetText(value.ToString());
+    public void SetInventoryVisible(bool visible) => inventoryPanel.SetActive(visible);
+
+    public void SetCoins(int value)
+    {
+        string amount = value.ToString();
+        float width = Mathf.Max(35, 16 + amount.Length * 5);
+        var wallet = (RectTransform)coins.transform.parent;
+        wallet.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width * Unit);
+        coins.SetText(amount);
+    }
     public void SetHealth(float value, float maximum) => SetFill(healthFill, value, maximum);
     public void SetMana(float value, float maximum) => SetFill(manaFill, value, maximum);
     public void SetFlightStamina(float value, float maximum)
@@ -159,7 +182,7 @@ internal sealed class PlayerHudView
             bool visible = amount > 0;
             if (visible)
             {
-                row.Rect.anchoredPosition = new Vector2(-Margin, -Margin - RowHeight * ++index);
+                row.Rect.anchoredPosition = new Vector2(-Margin, -Margin - RowHeight * index++);
                 row.Count.SetText(amount.ToString());
             }
             if (row.Rect.gameObject.activeSelf != visible)
@@ -167,50 +190,57 @@ internal sealed class PlayerHudView
         }
     }
 
-    private static Sprite Load(string key) => Resources.Load<Sprite>(ArtPath + key);
+    private static RectTransform GridRect(RectTransform parent, string name, float x, float y, float width, float height)
+        => UIFactory.TopLeftRect(parent, name, x * Unit, y * Unit, width * Unit, height * Unit);
 
-    private static void SetFill(UnityEngine.UI.Image fill, float value, float maximum)
+    private static RectTransform Box(RectTransform parent, string name, float x, float y, float width, float height, Color color)
+    {
+        var rect = GridRect(parent, name, x, y, width, height);
+        UIFactory.AddImage(rect, color);
+        return rect;
+    }
+
+    private static void Art(RectTransform parent, string name, float x, float y, float width, float height)
+    {
+        var image = GridRect(parent, name, x, y, width, height).gameObject.AddComponent<RawImage>();
+        image.texture = Resources.Load<Texture2D>(ArtPath + "Lines/" + name);
+        image.raycastTarget = false;
+    }
+
+    private static TMP_Text Counter(RectTransform parent, string name, float inset, TMP_FontAsset font)
+    {
+        var label = Label(parent, name, 0, 0, 0, Color.white, 8 * Unit, font);
+        UIFactory.SetBounds(label.rectTransform, Vector2.zero, Vector2.one, Vector2.right * inset * Unit, Vector2.zero);
+        label.alignment = TextAlignmentOptions.Midline;
+        return label;
+    }
+
+    private static void SetFill(RectTransform fill, float value, float maximum)
     {
         float fraction = maximum > 0 ? value / maximum : 0f;
-        fill.fillAmount = float.IsFinite(fraction) ? Mathf.Clamp01(fraction) : 0f;
+        fraction = float.IsFinite(fraction) ? Mathf.Clamp01(fraction) : 0f;
+        fill.anchorMax = new Vector2(fraction, 1f);
+        if (fill.gameObject.activeSelf != (fraction > 0f)) fill.gameObject.SetActive(fraction > 0f);
     }
 
-    private static UnityEngine.UI.Image BuildGauge(RectTransform parent, string key, float top, float trackTop,
-        float trackHeight, Sprite emptyTrack, Color fillColor)
+    private static RectTransform BuildGauge(RectTransform hud, string name, float top, Color color, Color shine)
     {
-        var frameAt = UIFactory.CreateRect(key + "Gauge", parent, Vector2.up, Vector2.up, new Vector2(Margin, -top),
-            new Vector2(GaugeWidth, GaugeHeight));
-        var frame = UIFactory.AddImage(frameAt, Color.white, Load(key + "Frame"));
-        if (frame.sprite == null)
-            frame.color = new Color32(30, 27, 24, 235);
-
-        // Offsets select the recessed track in the 1770 x 140 frame, outside the emblem and bevel.
-        var trackAt = UIFactory.CreateRect(key + "EmptyTrack", frameAt, Vector2.up, Vector2.up,
-            new Vector2(147, -trackTop) * GaugeTextureScale, new Vector2(1595, trackHeight) * GaugeTextureScale);
-        var track = UIFactory.AddImage(trackAt, Color.white, emptyTrack);
-        if (emptyTrack == null)
-            track.color = new Color32(31, 31, 32, 255);
-
-        var fillAt = UIFactory.CreateRect(key + "Fill", frameAt, Vector2.up, Vector2.up,
-            new Vector2(149, -(trackTop + 1)) * GaugeTextureScale,
-            new Vector2(1591, trackHeight - 2) * GaugeTextureScale);
-        var art = Load(key + "Fill");
-        var fill = UIFactory.AddImage(fillAt, Color.white, art != null ? art : WhiteFillSprite());
-        if (art == null) fill.color = fillColor;
-        fill.type = UnityEngine.UI.Image.Type.Filled;
-        fill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-        fill.fillOrigin = (int)UnityEngine.UI.Image.OriginHorizontal.Left;
+        Box(hud, name + "Badge", 57, top, 14, 10, Ink);
+        Art(hud, name, 58, top - 1, 12, 12);
+        Box(hud, name + "Frame", 70, top + 1, 127, 8, Ink);
+        var track = Box(hud, name + "Track", 72, top + 3, 124, 4, Track);
+        var fill = UIFactory.CreateRect(name + "Fill", track);
+        UIFactory.Stretch(fill);
+        UIFactory.AddImage(fill, color);
+        var highlight = UIFactory.CreateRect("Highlight", fill);
+        UIFactory.SetBounds(highlight, new Vector2(0, .75f), Vector2.one, Vector2.zero, Vector2.zero);
+        UIFactory.AddImage(highlight, shine);
+        var end = UIFactory.CreateRect("End", fill, new Vector2(1, .5f), new Vector2(1, .5f),
+            Vector2.zero, new Vector2(Unit, 6 * Unit));
+        UIFactory.AddImage(end, shine);
+        for (int i = 1; i < 4; i++)
+            Box(track, "Tick" + i, 31 * i, 2, 1, 2, Ink);
         return fill;
-    }
-
-    private static Sprite fallbackFill;
-
-    private static Sprite WhiteFillSprite()
-    {
-        if (fallbackFill != null) return fallbackFill;
-        var texture = Texture2D.whiteTexture;
-        fallbackFill = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), Vector2.one * .5f);
-        return fallbackFill;
     }
 
     private static RectTransform TopRightRow(string name, RectTransform parent, float top)
