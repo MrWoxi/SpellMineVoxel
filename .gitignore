@@ -9,6 +9,8 @@
 /[Bb]uild/
 /[Bb]uilds/
 /[Ll]ogs/
+/TestResults/
+/CodeCoverage/
 /[Uu]ser[Ss]ettings/
 *.log
 

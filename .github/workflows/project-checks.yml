@@ -1,0 +1,54 @@
+name: SpellMine project checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_unity:
+        description: Run Edit Mode and coverage on the configured Windows runner (main only)
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    name: Unity project consistency
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 Tools/CI/check_project.py
+
+  edit-mode:
+    name: Edit Mode and code coverage
+    needs: project
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.run_unity) ||
+       (github.event_name == 'push' && vars.UNITY_RUNNER_ENABLED == 'true'))
+    runs-on: [self-hosted, Windows, spellmine-unity]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run SpellMine tests
+        id: unity
+        shell: pwsh
+        run: ./Tools/Testing/Run-EditMode.ps1
+      - name: Save test results and coverage
+        if: always() && steps.unity.outcome != 'skipped' && steps.unity.outcome != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: spellmine-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            TestResults/*/EditMode.xml
+            TestResults/*/Summary.md
+            TestResults/*/Coverage/**
+          if-no-files-found: error
+          retention-days: 14
