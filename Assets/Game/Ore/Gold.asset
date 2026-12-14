@@ -16,9 +16,9 @@ MonoBehaviour:
   SellSize: 16
   FirstCaveFloor: 2
   MinRadius: 4
-  MaxRadius: 10
-  Chance: 25
-  PlotnostiOre: 0.25
+  MaxRadius: 7
+  Chance: 40
+  PlotnostiOre: 0.33
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

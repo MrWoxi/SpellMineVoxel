@@ -61,11 +61,11 @@ public static class EnemyPlayChecks
             encounter.PopulationLimit(5100) == 51 && encounter.PopulationLimit(10000) == 100 &&
             encounter.PopulationLimit(505000) == 550 && encounter.PopulationLimit(1000000) == 1000 &&
             encounter.PopulationLimit(long.MaxValue) == 1000, "Mining thresholds");
-        float[] rates = { 0, 0.5f, 1, 2, 3, 4, 5 };
+        float[] rates = { 0, 0.5f, 1, 2, 3.5f, 5, 5 };
         for (int i = 0; i < rates.Length; i++)
             Require(encounter.RateMultiplier(i) == rates[i], "Spawn rate on floor " + i);
-        Require(encounter.FloorLimit(0) == 0 && encounter.FloorLimit(1) == 2 &&
-            encounter.FloorLimit(2) == 3 && encounter.FloorLimit(20) == 12 && encounter.FloorLimit(30) == 12 &&
+        Require(encounter.FloorLimit(0) == 0 && encounter.FloorLimit(1) == 15 &&
+            encounter.FloorLimit(2) == 30 && encounter.FloorLimit(20) == 120 && encounter.FloorLimit(30) == 120 &&
             encounter.RateMultiplier(20) == 5 && encounter.RateMultiplier(30) == 5, "Cave population bounds");
         Debug.Log("PASS SampleScene camera, depth pacing and mining limits");
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

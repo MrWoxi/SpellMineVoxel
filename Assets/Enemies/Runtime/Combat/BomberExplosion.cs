@@ -41,7 +41,7 @@ namespace SpellMineVoxel.Enemies
             float terrainRadius = owner.Definition.bomberTerrainRadius;
             owner.LastAttackSucceeded = hit;
             if (hit)
-                target.TakeDamage(new DamageInfo(owner.Definition.damage, Faction.Enemy, origin));
+                target.TakeDamage(new DamageInfo(owner.AttackDamage, Faction.Enemy, origin));
             ChunkManager chunks = MainChunkManager != null ? MainChunkManager : ChunkManager.Main;
             if (chunks != null && terrainRadius > 0) Crater(chunks, terrainRadius, origin);
         }

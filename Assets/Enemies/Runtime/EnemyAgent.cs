@@ -14,6 +14,9 @@ namespace SpellMineVoxel.Enemies
         [SerializeField] private EnemyWeaponMotion weaponMotion;
         [SerializeField] private Transform arrowLaunchPoint;
         public EnemyDefinition Definition => definition;
+        private int depthSteps;
+        internal float AttackDamage => definition.damage * (1.25f + 0.125f * depthSteps);
+        internal float MoveSpeed => definition.moveSpeed * (1.20f + 0.075f * depthSteps);
         public EnemyArrow ArrowPrefab => arrowPrefab;
         public Vector3 ArrowLaunchPosition => arrowLaunchPoint != null ? arrowLaunchPoint.position : Eye;
         public bool IsInitialized { get; private set; }
@@ -77,6 +80,9 @@ namespace SpellMineVoxel.Enemies
             WorldMask = worldMask;
             motor = GetComponent<CharacterController>();
             health = GetComponent<EnemyHealth>();
+            // Keep the spawn floor throughout pursuit, including jumps between halls.
+            depthSteps = Mathf.Clamp(CaveSpawn.Floor(transform.position) - 1, 0, 4);
+            AddHitbox(motor);
             health.Initialize(definition.health);
             health.Died += NotifyRemoved;
             State = EnemyState.Chase;
@@ -84,6 +90,16 @@ namespace SpellMineVoxel.Enemies
             nextThink = Time.time + phase * 0.01f;
             movement = new EnemyMovement(this, motor, paths, target, phase);
             IsInitialized = true;
+        }
+
+        // The visuals are scaled by 1.5. Keep the smaller motor for cave navigation.
+        internal static void AddHitbox(CharacterController controller)
+        {
+            var hitbox = controller.gameObject.AddComponent<CapsuleCollider>();
+            hitbox.isTrigger = true;
+            hitbox.height = controller.height * 1.5f;
+            hitbox.radius = controller.radius * 1.5f;
+            hitbox.center = controller.center + Vector3.up * ((hitbox.height - controller.height) * 0.5f);
         }
 
         private void FixedUpdate()

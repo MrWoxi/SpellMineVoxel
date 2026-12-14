@@ -124,7 +124,45 @@ public class FireBallEffect : MonoBehaviour
         Vector3 scale = transform.lossyScale;
         float maxScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Max(Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
         float radius = projectileCollider.radius * maxScale;
-        return Physics.SphereCast(center, radius, travel / distance, out hit, distance, ImpactMask, QueryTriggerInteraction.Ignore);
+        return CastImpact(center, radius, travel / distance, distance, ImpactMask, out hit);
+    }
+
+    private const int EnemyMask = 1 << CombatLayers.Enemy;
+    private static readonly Collider[] overlaps = new Collider[8];
+
+    // Query triggers only on the enemy layer. A nearer wall still blocks the shot.
+    internal static bool CastImpact(Vector3 origin, float radius, Vector3 direction, float distance,
+        int mask, out RaycastHit hit)
+    {
+        int world = mask & ~EnemyMask;
+        bool blocked = radius > 0f
+            ? Physics.SphereCast(origin, radius, direction, out hit, distance, world, QueryTriggerInteraction.Ignore)
+            : Physics.Raycast(origin, direction, out hit, distance, world, QueryTriggerInteraction.Ignore);
+        if ((mask & EnemyMask) == 0) return blocked;
+
+        // SphereCast misses initial overlaps, including enemies moving into the projectile.
+        if (radius > 0f)
+        {
+            int count = Physics.OverlapSphereNonAlloc(origin, radius, overlaps, EnemyMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                if (overlaps[i] is not CapsuleCollider capsule || !capsule.isTrigger) continue;
+                Vector3 point = capsule.ClosestPoint(origin);
+                Vector3 normal = origin - point;
+                // Outgoing shards and ricochets may still touch the original target.
+                if (Vector3.Dot(normal, direction) > 0f) continue;
+                hit = new RaycastHit { point = point, normal = normal.sqrMagnitude > 1e-8f ? normal.normalized : -direction };
+                return true;
+            }
+        }
+
+        float range = blocked ? hit.distance : distance;
+        RaycastHit enemy;
+        bool found = radius > 0f
+            ? Physics.SphereCast(origin, radius, direction, out enemy, range, EnemyMask, QueryTriggerInteraction.Collide)
+            : Physics.Raycast(origin, direction, out enemy, range, EnemyMask, QueryTriggerInteraction.Collide);
+        if (found) hit = enemy;
+        return found || blocked;
     }
 
     public void ExplodeAndDestroy(Vector3 point, bool emitShards)

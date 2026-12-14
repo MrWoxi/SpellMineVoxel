@@ -15,10 +15,10 @@ MonoBehaviour:
   BlockType: 15
   SellSize: 16
   FirstCaveFloor: 3
-  MinRadius: 2
-  MaxRadius: 4
-  Chance: 16
-  PlotnostiOre: 0.25
+  MinRadius: 4
+  MaxRadius: 7
+  Chance: 32
+  PlotnostiOre: 0.35
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2
