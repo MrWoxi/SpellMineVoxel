@@ -11,7 +11,7 @@ namespace SpellMineVoxel.Enemies
         {
             if (!TryGetHitPoint(owner, target, out Vector3 point)) return false;
             AudioManager.Instance?.PlayEnemyRelease(false, owner.transform.position);
-            target.TakeDamage(new DamageInfo(owner.Definition.damage, Faction.Enemy, point));
+            target.TakeDamage(new DamageInfo(owner.AttackDamage, Faction.Enemy, point));
             return true;
         }
 

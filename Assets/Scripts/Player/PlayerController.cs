@@ -133,7 +133,7 @@ public class PlayerController : MonoBehaviour
             if (thrustTime > 0f)
             {
                 // Компенсируем гравитацию только на долю шага, оплаченную выносливостью.
-                float flightVelocity = playerStats.FlightSpeed - Physics.gravity.y * step;
+                float flightVelocity = playerStats.AscentSpeed - Physics.gravity.y * step;
                 Vector3 poweredVelocity = moveDir * playerStats.FlightSpeed + Vector3.up * flightVelocity;
                 targetVelocity = Vector3.Lerp(targetVelocity, poweredVelocity, thrustTime / step);
             }

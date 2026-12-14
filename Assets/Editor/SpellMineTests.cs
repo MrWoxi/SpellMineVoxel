@@ -193,8 +193,14 @@ public sealed class SpellMineTests
         Assert.That(encounter.PopulationLimit(10000), Is.EqualTo(100));
         Assert.That(encounter.PopulationLimit(1000000), Is.EqualTo(1000));
         Assert.That(encounter.PopulationLimit(long.MaxValue), Is.EqualTo(1000));
+        Assert.That(encounter.SpawnIntervalFor(1), Is.EqualTo(2.667f).Within(0.001f));
+        Assert.That(encounter.SpawnIntervalFor(5), Is.EqualTo(0.267f).Within(0.001f));
         Assert.That(encounter.FloorLimit(0), Is.Zero);
-        Assert.That(encounter.FloorLimit(1), Is.EqualTo(2));
-        Assert.That(encounter.FloorLimit(100), Is.EqualTo(12));
+        Assert.That(encounter.FloorLimit(1), Is.EqualTo(15));
+        Assert.That(encounter.FloorLimit(2), Is.EqualTo(30));
+        Assert.That(encounter.FloorLimit(3), Is.EqualTo(53));
+        Assert.That(encounter.FloorLimit(4), Is.EqualTo(83));
+        Assert.That(encounter.FloorLimit(5), Is.EqualTo(120));
+        Assert.That(encounter.FloorLimit(100), Is.EqualTo(120));
     }
 }

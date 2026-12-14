@@ -85,15 +85,17 @@ public partial class PlayerStats
 
     private static MiningRecipe[] CreateDefaultMiningRecipes() => new[]
     {
-        new MiningRecipe(new MiningIngredient(Stone, 100)),
-        new MiningRecipe(new MiningIngredient(Copper, 100)),
-        new MiningRecipe(new MiningIngredient(Iron, 150), new MiningIngredient(Gold, 15)),
-        new MiningRecipe(new MiningIngredient(Copper, 200), new MiningIngredient(Gold, 40)),
-        new MiningRecipe(new MiningIngredient(Iron, 250), new MiningIngredient(Mithril, 8)),
-        new MiningRecipe(new MiningIngredient(Gold, 80), new MiningIngredient(Mithril, 15)),
-        new MiningRecipe(new MiningIngredient(Copper, 300), new MiningIngredient(Chlorophyte, 6)),
-        new MiningRecipe(new MiningIngredient(Iron, 350), new MiningIngredient(Chlorophyte, 12)),
-        new MiningRecipe(new MiningIngredient(Gold, 150), new MiningIngredient(Mithril, 25),
-            new MiningIngredient(Chlorophyte, 15)),
+
+        // Two ranks per hall match hardness 0/2/4/6/8. Rank nine opens the core.
+        new MiningRecipe(new MiningIngredient(Stone, 500)),
+        new MiningRecipe(new MiningIngredient(Stone, 6000)),
+        new MiningRecipe(new MiningIngredient(Stone, 6500), new MiningIngredient(Coal, 50), new MiningIngredient(Tin, 10)),
+        new MiningRecipe(new MiningIngredient(Stone, 8500), new MiningIngredient(Copper, 60)),
+        new MiningRecipe(new MiningIngredient(Stone, 11000), new MiningIngredient(Iron, 80), new MiningIngredient(Mithril, 24)),
+        new MiningRecipe(new MiningIngredient(Stone, 13000), new MiningIngredient(Tin, 90)),
+        new MiningRecipe(new MiningIngredient(Stone, 16000), new MiningIngredient(Copper, 190), new MiningIngredient(Chlorophyte, 42)),
+        new MiningRecipe(new MiningIngredient(Stone, 18000), new MiningIngredient(Silver, 110)),
+        new MiningRecipe(new MiningIngredient(Stone, 32500), new MiningIngredient(Gold, 160),
+            new MiningIngredient(Iron, 275), new MiningIngredient(Luminite, 60)),
     };
 }

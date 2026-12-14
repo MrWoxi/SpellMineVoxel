@@ -1447,8 +1447,8 @@ MonoBehaviour:
   manaRegenPerSecond: 8
   manaRegenDelay: 0.75
   flightSpeed: 11
-  currentFlightStamina: 120
-  maxFlightStamina: 120
+  currentFlightStamina: 40
+  maxFlightStamina: 40
   flightStaminaDrainPerSecond: 25
   flightStaminaRegenPerSecond: 24
   speedAttackInSecond: 2

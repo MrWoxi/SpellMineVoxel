@@ -10,7 +10,7 @@ public partial class PlayerStats : MonoBehaviour
     private const float DefaultManaRegenPerSecond = 8f;
     private const float DefaultManaRegenDelay = 0.75f;
     private const float DefaultFlightSpeed = 11f;
-    private const float DefaultMaxFlightStamina = 120f;
+    private const float DefaultMaxFlightStamina = 40f;
     private const float DefaultFlightStaminaDrainPerSecond = 25f;
     private const float DefaultFlightStaminaRegenPerSecond = 24f;
     private const float DefaultSpeedAttackInSecond = 2f;
@@ -139,6 +139,8 @@ public partial class PlayerStats : MonoBehaviour
         get => manaRegenPerSecond;
         set { if (IsNonNegative(value)) manaRegenPerSecond = value; }
     }
+
+    public float AscentSpeed => FlightSpeed * 0.5f;
 
     public float FlightSpeed
     {

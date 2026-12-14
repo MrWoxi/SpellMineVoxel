@@ -58,6 +58,13 @@ internal sealed class OreVeins
         amplitude = ore.NoiseSettings.Amplitude;
     }
 
+    internal int ChanceOnFloor(int floor)
+    {
+        if (!SpawnsOnFloor(floor)) return 0;
+        int percent = floor switch { 1 => 32, 2 => 48, 3 => 65, 4 => 82, _ => 100 };
+        return (Chance * percent + 50) / 100;
+    }
+
     internal bool SpawnsOnFloor(int floor) => floor >= firstCaveFloor;
 
     internal void FillChunk(BlockType[] blocks, Vector3Int origin, CaveGenerator caves)
@@ -86,12 +93,13 @@ internal sealed class OreVeins
         for (int x = firstCellX; x <= lastCellX; x++)
         {
             uint state = Mix(Mix(Mix(seed ^ (uint)x) ^ (uint)y) ^ (uint)z);
-            if (Sample(ref state, 100) >= Chance) continue;
+            int roll = Sample(ref state, 100);
+            if (roll >= Chance) continue;
 
             int centerX = x * cellSize + Sample(ref state, cellSize);
             long centerY = (long)y * cellSize + Sample(ref state, cellSize);
             int centerZ = z * cellSize + Sample(ref state, cellSize);
-            if (centerY < int.MinValue || centerY > int.MaxValue || !SpawnsOnFloor(caves.FloorAt(centerY)))
+            if (centerY < int.MinValue || centerY > int.MaxValue || roll >= ChanceOnFloor(caves.FloorAt(centerY)))
                 continue;
 
             // Existing Ore assets use an exclusive upper radius (or a fixed radius when equal).

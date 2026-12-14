@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Ore
   BlockType: 19
   SellSize: 16
-  FirstCaveFloor: 4
-  MinRadius: 1
-  MaxRadius: 3
-  Chance: 3
-  PlotnostiOre: 0.10
+  FirstCaveFloor: 5
+  MinRadius: 3
+  MaxRadius: 6
+  Chance: 14
+  PlotnostiOre: 0.36
   NoiseSettings:
     NoiseType: 0
     Frequency: 0.2

@@ -90,7 +90,7 @@ namespace SpellMineVoxel.Enemies
                         // Recheck both support and the complete arc against live geometry.
                         if (paths.World.TryGround(next, 0.2f, 0.3f, out var landing) &&
                             paths.World.TryJump(transform.position, landing, Definition.jumpHeight,
-                                Definition.jumpDistance, Definition.moveSpeed, out jump))
+                                Definition.jumpDistance, owner.MoveSpeed, out jump))
                         { jumping = true; jumpTime = 0; return; }
                         CancelRoute();
                     }
@@ -119,7 +119,7 @@ namespace SpellMineVoxel.Enemies
             if (distance * distance <= WaypointToleranceSquared) return Vector3.zero;
 
             Face(direction);
-            float step = Mathf.Min(Definition.moveSpeed * Time.fixedDeltaTime, distance);
+            float step = Mathf.Min(owner.MoveSpeed * Time.fixedDeltaTime, distance);
             Vector3 advance = direction / distance * step;
             if (Time.time < sidestepUntil)
             {
@@ -190,9 +190,9 @@ namespace SpellMineVoxel.Enemies
             {
                 searchDestination = paths.GetPursuitDestination(target);
                 if (search == null) search = new PathSearch(paths.World, transform.position, searchDestination,
-                    PathSearch.CellSize, Definition.jumpHeight, Definition.jumpDistance, Definition.moveSpeed);
+                    PathSearch.CellSize, Definition.jumpHeight, Definition.jumpDistance, owner.MoveSpeed);
                 else search.Reset(transform.position, searchDestination, PathSearch.CellSize,
-                    Definition.jumpHeight, Definition.jumpDistance, Definition.moveSpeed);
+                    Definition.jumpHeight, Definition.jumpDistance, owner.MoveSpeed);
                 searchRunning = true;
                 searchSteps = 0;
             }
