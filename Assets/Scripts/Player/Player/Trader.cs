@@ -2,11 +2,12 @@ using UnityEngine;
 
 public sealed class Trader : MonoBehaviour
 {
+    private const string VisualResourcePath = "Characters/GoblinTrader";
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
     private static readonly Vector3 BodyCenter = Vector3.up * 0.41f;
 
-    private Material material;
+    private Material fallbackMaterial;
     private Vector3Int supportCell;
 
     public static Trader Create(Vector3 groundPosition, float lightIntensity, float lightRange)
@@ -16,6 +17,15 @@ public sealed class Trader : MonoBehaviour
         groundPosition.y = support.y + 1f;
         var root = new GameObject("Goblin Trader");
         root.transform.position = groundPosition;
+        var player = PlayerStats.MainPlayerStats;
+        if (player != null)
+        {
+            Vector3 direction = player.transform.position - groundPosition;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.0001f)
+                root.transform.rotation = Quaternion.LookRotation(direction);
+        }
+
         var trader = root.AddComponent<Trader>();
         trader.supportCell = support;
         trader.BuildGoblin(lightIntensity, lightRange);
@@ -36,6 +46,29 @@ public sealed class Trader : MonoBehaviour
 
     private void BuildGoblin(float lightIntensity, float lightRange)
     {
+        var visualPrefab = Resources.Load<GameObject>(VisualResourcePath);
+        if (visualPrefab != null)
+        {
+            var visual = Instantiate(visualPrefab, transform, false);
+            visual.name = "Goblin Model";
+        }
+        else
+        {
+            BuildFallbackCube(lightIntensity);
+        }
+
+        var glow = new GameObject("Trader glow").AddComponent<Light>();
+        glow.transform.SetParent(transform, false);
+        glow.transform.localPosition = new Vector3(0f, 0.85f, 0.38f);
+        glow.type = LightType.Point;
+        glow.shadows = LightShadows.None;
+        glow.color = new Color32(255, 215, 164, 255);
+        glow.range = lightRange;
+        glow.intensity = lightIntensity;
+    }
+
+    private void BuildFallbackCube(float lightIntensity)
+    {
         var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
         cube.GetComponent<Collider>().enabled = false;
         cube.transform.SetParent(transform, false);
@@ -44,24 +77,15 @@ public sealed class Trader : MonoBehaviour
 
         var renderer = cube.GetComponent<MeshRenderer>();
         Color color = new Color32(84, 125, 62, 255);
-        material = new Material(renderer.sharedMaterial) { name = "Goblin trader" };
-        material.EnableKeyword("_EMISSION");
-        material.SetColor(BaseColorId, color);
-        material.SetColor(EmissionColorId, color * (lightIntensity * 0.45f));
-        renderer.sharedMaterial = material;
-
-        var glow = new GameObject("Trader glow").AddComponent<Light>();
-        glow.transform.SetParent(transform, false);
-        glow.transform.localPosition = Vector3.up * 0.95f;
-        glow.type = LightType.Point;
-        glow.shadows = LightShadows.None;
-        glow.color = new Color32(172, 224, 120, 255);
-        glow.range = lightRange;
-        glow.intensity = lightIntensity;
+        fallbackMaterial = new Material(renderer.sharedMaterial) { name = "Goblin trader fallback" };
+        fallbackMaterial.EnableKeyword("_EMISSION");
+        fallbackMaterial.SetColor(BaseColorId, color);
+        fallbackMaterial.SetColor(EmissionColorId, color * (lightIntensity * 0.45f));
+        renderer.sharedMaterial = fallbackMaterial;
     }
 
     private void OnDestroy()
     {
-        if (material != null) Destroy(material);
+        if (fallbackMaterial != null) Destroy(fallbackMaterial);
     }
 }
