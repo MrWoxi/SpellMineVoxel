@@ -3,7 +3,9 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerStats))]
 public sealed class HealingCubeSpawner : MonoBehaviour
 {
-    [Header("Healing cube")]
+    private const string HeartResourcePath = "Pickups/HealingHeart";
+
+    [Header("Healing pickup")]
     [SerializeField, Min(0.1f)] private float healingCubeInterval = 45f;
     [SerializeField, Min(0f)] private float healingCubeMinDistance = 15f;
     [SerializeField, Min(0f)] private float healingCubeMaxDistance = 25f;
@@ -46,11 +48,47 @@ public sealed class HealingCubeSpawner : MonoBehaviour
         if (healingCube != null || CaveSpawn.Floor(position) <= 0 ||
             !CaveSpawn.TryPoint(position, Mathf.Max(0f, healingCubeMinDistance), maxDistance, out Vector3 point)) return;
 
-        healingCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        healingCube.name = "Healing Cube";
-        healingCube.transform.position = point + Vector3.up * 0.35f;
-        healingCube.transform.localScale = Vector3.one * 0.7f;
-        Destroy(healingCube.GetComponent<Collider>());
+        SpawnPickup(point);
+    }
+
+    private void SpawnPickup(Vector3 point)
+    {
+        Vector3 position = point + Vector3.up * 0.35f;
+        GameObject prefab = Resources.Load<GameObject>(HeartResourcePath);
+        Color glowColor;
+        if (prefab != null)
+        {
+            Vector3 towardPlayer = Vector3.ProjectOnPlane(transform.position - position, Vector3.up);
+            Quaternion facing = towardPlayer.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(towardPlayer)
+                : Quaternion.identity;
+            healingCube = Instantiate(prefab, position, facing);
+            healingCube.name = "Healing Heart";
+            glowColor = new Color(1f, 0.34f, 0.43f);
+        }
+        else
+        {
+            healingCube = CreateFallbackCube(position);
+            glowColor = new Color(0.2f, 1f, 0.3f);
+        }
+
+        Light light = healingCube.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = glowColor;
+        light.intensity = Mathf.Max(0f, healingCubeLightIntensity);
+        light.range = Mathf.Max(0f, healingCubeLightRange);
+        light.shadows = LightShadows.None;
+    }
+
+    private GameObject CreateFallbackCube(Vector3 position)
+    {
+        var fallback = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        fallback.name = "Healing Cube";
+        fallback.transform.position = position;
+        fallback.transform.localScale = Vector3.one * 0.7f;
+        Collider collider = fallback.GetComponent<Collider>();
+        collider.enabled = false;
+        Destroy(collider);
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         if (shader != null)
         {
@@ -59,15 +97,10 @@ public sealed class HealingCubeSpawner : MonoBehaviour
             healingCubeMaterial.SetColor("_BaseColor", green);
             healingCubeMaterial.EnableKeyword("_EMISSION");
             healingCubeMaterial.SetColor("_EmissionColor", green * 0.5f);
-            healingCube.GetComponent<Renderer>().sharedMaterial = healingCubeMaterial;
+            fallback.GetComponent<Renderer>().sharedMaterial = healingCubeMaterial;
         }
 
-        Light light = healingCube.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.color = new Color(0.2f, 1f, 0.3f);
-        light.intensity = Mathf.Max(0f, healingCubeLightIntensity);
-        light.range = Mathf.Max(0f, healingCubeLightRange);
-        light.shadows = LightShadows.None;
+        return fallback;
     }
 
     private void OnDisable()
