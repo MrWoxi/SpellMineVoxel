@@ -61,7 +61,10 @@ public sealed class SpellMinePlayerTests
     [Test]
     public void FlightRecoversOnlyElapsedStaminaUpToCapacity()
     {
-        stats.ConsumeFlightStamina(100);
+        Assert.That(stats.MaxFlightStamina, Is.EqualTo(40f));
+        Assert.That(stats.FlightSpeed, Is.EqualTo(11f));
+        Assert.That(stats.AscentSpeed, Is.EqualTo(5.5f));
+        Assert.That(stats.ConsumeFlightStamina(100), Is.EqualTo(1.6f).Within(0.001f));
         Assert.That(stats.FlightStamina, Is.Zero);
         stats.RecoverFlightStamina(.5f);
         Assert.That(stats.FlightStamina, Is.EqualTo(stats.FlightStaminaRegenPerSecond * .5f));

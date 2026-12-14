@@ -52,8 +52,10 @@ public class DestructionExplosion : Explosion
         if (chunks != null) DestroyTerrain(chunks, radius, point);
 
         damaged.Clear();
-        var damage = new DamageInfo(1f, Faction.Player, point);
-        foreach (Collider col in Physics.OverlapSphere(point, radius))
+        int floor = caster != null ? CaveSpawn.Floor(caster.transform.position) : 0;
+        float attackPower = 1f + 0.25f * Mathf.Clamp(floor - 1, 0, 4);
+        var damage = new DamageInfo(attackPower, Faction.Player, point);
+        foreach (Collider col in Physics.OverlapSphere(point, radius, Physics.AllLayers, QueryTriggerInteraction.Collide))
         {
             Rigidbody body = col.GetComponent<Rigidbody>();
             // Secondary projectiles can start inside a blast, so its debris impulse must not

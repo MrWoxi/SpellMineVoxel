@@ -46,6 +46,7 @@ internal sealed class AstralOreProgress
                 = (main, mainBase, support, supportBase, rare, rareBase, coins);
     }
 
+    private const int PriceMultiplier = 5;
     private static readonly AstralSkillCatalog.Skill[] Skills = AstralSkillCatalog.Skills;
     private readonly PlayerStats stats;
     private readonly Func<bool> canInteract;
@@ -87,17 +88,18 @@ internal sealed class AstralOreProgress
         int rareRank = Math.Max(2, (skill.Max + 1) / 2);
         var materials = new List<OreLine>(4)
         {
-            Price(recipe.Main, recipe.MainBase + currentRank * (3 + depth))
+            Price(recipe.Main, recipe.MainBase + currentRank * (2 + depth))
         };
         if (depth > 1 || target >= 2)
-            materials.Add(Price(recipe.Support, recipe.SupportBase + currentRank * (1 + depth)));
+            materials.Add(Price(recipe.Support, recipe.SupportBase + currentRank * depth));
         if (target >= rareRank)
             materials.Add(Price(recipe.Rare, recipe.RareBase + (target - rareRank) * depth));
         if (isFinal)
             materials.Add(Price(Luminite, depth + (skill.Max >= 10 ? 1 : 0)));
 
-        int coinCost = recipe.Coins + currentRank * (4 + 2 * depth)
-            + currentRank * currentRank / 2 + (isFinal ? 5 * depth : 0);
+        int coinCost = 2 * recipe.Coins + currentRank * (8 + 4 * depth)
+            + currentRank * currentRank + (isFinal ? 5 * depth : 0);
+        coinCost *= PriceMultiplier;
         if (IsLocked(index))
             return new Offer(State.Locked, materials, coinCost, ownedCoins, skill.Parent);
 
@@ -138,7 +140,7 @@ internal sealed class AstralOreProgress
         return stats.TrySpendResources(offer.CoinCost, payment, () => stats.CommitAstralRank(id, nextRank));
     }
 
-    private OreLine Price(BlockType ore, int cost) => new OreLine(ore, cost, OwnedOre(ore));
+    private OreLine Price(BlockType ore, int cost) => new OreLine(ore, cost * PriceMultiplier, OwnedOre(ore));
 
     private static int Depth(int index)
     {
@@ -150,7 +152,7 @@ internal sealed class AstralOreProgress
 
     private static Recipe RecipeFor(SkillId id) => id switch
     {
-        SkillId.Radius       => new Recipe(Coal,    8, Copper,     3, Gold,          2,  7),
+        SkillId.Radius       => new Recipe(Coal,    4, Copper,     3, Gold,          2,  4),
         SkillId.Echo         => new Recipe(Copper, 13, Silver,     3, Mithril,       2, 15),
         SkillId.Cluster      => new Recipe(Iron,   11, Gold,       4, Adamantine,    3, 21),
         SkillId.Acceleration => new Recipe(Tin,    14, Silver,     5, Orichalcum,    2, 17),
@@ -158,7 +160,7 @@ internal sealed class AstralOreProgress
         SkillId.Speed        => new Recipe(Copper,  6, Tin,        2, Mithril,       2,  6),
         SkillId.Rate         => new Recipe(Iron,   12, Silver,     4, Adamantine,    2, 16),
         SkillId.Ricochet     => new Recipe(Copper, 14, Iron,       6, Orichalcum,    3, 18),
-        SkillId.Multi        => new Recipe(Silver, 15, Mithril,     5, Chlorophyte,   3, 34),
+        SkillId.Multi        => new Recipe(Silver,  8, Mithril,     4, Chlorophyte,   3, 34),
         SkillId.Burst        => new Recipe(Gold,   14, Orichalcum,  6, Demonite,      2, 40),
         SkillId.Luck         => new Recipe(Coal,    5, Copper,     3, Silver,        2,  5),
         SkillId.Alchemy      => new Recipe(Copper, 12, Gold,       3, Chlorophyte,   2, 19),
@@ -166,9 +168,9 @@ internal sealed class AstralOreProgress
         SkillId.Stamina      => new Recipe(Tin,     6, Iron,       3, Silver,        2,  8),
         SkillId.Recovery     => new Recipe(Tin,    11, Iron,       4, Chlorophyte,   2, 13),
         SkillId.Walk         => new Recipe(Copper, 10, Silver,     3, Mithril,       2, 12),
-        SkillId.Health       => new Recipe(Iron,   20, Gold,       7, Adamantine,    3, 31),
-        SkillId.Mana         => new Recipe(Silver, 15, Mithril,     5, Demonite,      2, 36),
-        SkillId.Regen        => new Recipe(Silver, 16, Orichalcum,  5, Chlorophyte,   3, 33),
+        SkillId.Health       => new Recipe(Iron,   12, Gold,       4, Adamantine,    3, 31),
+        SkillId.Mana         => new Recipe(Silver,  8, Mithril,     4, Demonite,      2, 36),
+        SkillId.Regen        => new Recipe(Silver,  9, Orichalcum,  4, Chlorophyte,   3, 33),
         SkillId.Flight       => new Recipe(Iron,   19, Mithril,     7, Demonite,      3, 39),
         _ => throw new InvalidOperationException($"Missing ore recipe for skill '{id}'."),
     };

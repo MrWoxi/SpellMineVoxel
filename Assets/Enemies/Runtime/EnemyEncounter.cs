@@ -25,20 +25,20 @@ namespace SpellMineVoxel.Enemies
         [Header("Pacing")]
         [SerializeField, Min(0.01f)] private float spawnInterval = 10;
         [Tooltip("Spawn rate relative to the base interval. Index zero is the surface.")]
-        [SerializeField] private float[] floorMultipliers = { 0, 0.5f, 1, 2, 3 };
+        [SerializeField] private float[] floorMultipliers = { 0, 0.5f, 1, 2, 3.5f, 5 };
         [SerializeField, Min(0)] private float extraPerFloor = 1;
         [SerializeField, Min(0.5f)] private float maximumRate = 5;
-        [SerializeField, Min(0.01f)] private float spawnRetryDelay = 1;
+        [SerializeField, Min(0.01f)] private float spawnRetryDelay = 0.35f;
 
         [Header("Cave guards")]
-        [SerializeField, Min(1)] private float alertRadius = 26;
-        [SerializeField, Min(1)] private float guardSpacing = 10;
-        [SerializeField, Min(1)] private int firstFloorLimit = 2;
-        [SerializeField, Min(1)] private int guardsPerFloor = 12;
+        [SerializeField, Min(1)] private float alertRadius = 36;
+        [SerializeField, Min(1)] private float guardSpacing = 5;
+        [SerializeField, Min(1)] private int firstFloorLimit = 15;
+        [SerializeField, Min(1)] private int guardsPerFloor = 120;
         [SerializeField, Min(1)] private int lowerFloorGuards = 3;
         [SerializeField, Min(1)] private float lowerFloorInterval = 5;
-        [SerializeField, Min(1)] private float clearedRadius = 38;
-        [SerializeField, Min(1)] private float respawnDelay = 90;
+        [SerializeField, Min(1)] private float clearedRadius = 16;
+        [SerializeField, Min(1)] private float respawnDelay = 24;
 
         [Header("Population")]
         [SerializeField, Min(1)] private int maximumEnemies = 1000;
@@ -63,7 +63,19 @@ namespace SpellMineVoxel.Enemies
             return Mathf.Clamp(floorMultipliers[i] + (floor - i) * extraPerFloor, 0, maximumRate);
         }
 
-        public int FloorLimit(int floor) => floor <= 0 ? 0 : Mathf.Min(guardsPerFloor, firstFloorLimit + floor - 1);
+        private const float CavePopulationScale = 7.5f;
+        public float SpawnIntervalFor(int floor)
+        {
+            float rate = RateMultiplier(floor) * (floor > 0 ? CavePopulationScale : 1);
+            return rate > 0 ? spawnInterval / rate : float.PositiveInfinity;
+        }
+
+        public int FloorLimit(int floor) => floor <= 0 ? 0 : Mathf.Min(guardsPerFloor, firstFloorLimit + ExtraGuards(floor));
+
+        private static int ExtraGuards(int floor) => floor switch
+        {
+            1 => 0, 2 => 15, 3 => 38, 4 => 68, _ => 105
+        };
 
         public int PopulationLimit(long mined)
         {
@@ -144,24 +156,24 @@ namespace SpellMineVoxel.Enemies
             view.Capture(playerCamera);
             Factory.RemoveExpired(Target.Feet, view, offscreenDespawnRadius, despawnRadius, despawnDelay, now);
 
-            int limit = PopulationLimit(player.TotalBlocksMined);
+            int limit = Mathf.Min(maximumEnemies, Mathf.RoundToInt(CavePopulationScale * PopulationLimit(player.TotalBlocksMined)));
             if (Factory.IsFull || Factory.Count >= limit) return;
             int floor = CaveSpawn.Floor(Target.Feet);
-            float rate = RateMultiplier(floor);
-            if (rate <= 0)
+            float interval = SpawnIntervalFor(floor);
+            if (float.IsPositiveInfinity(interval))
             {
                 ResetSpawnSchedule();
                 return;
             }
-            if (floor > 0 && now >= nextLowerCheck)
+            if (floor > 0 && floor < 5 && now >= nextLowerCheck)
             {
                 nextLowerCheck = now + lowerFloorInterval;
-                int reserve = Mathf.Min(lowerFloorGuards, FloorLimit(floor + 1), limit / 2);
+                int reserve = Mathf.Min(lowerFloorGuards, FloorLimit(floor + 1), Mathf.Max(0, limit - FloorLimit(floor)));
                 if (Factory.GuardsOn(floor + 1) < reserve && TryGuard(floor + 1, minimumRadius, maximumRadius))
                     return;
             }
 
-            spawnProgress = Mathf.Min(1, spawnProgress + Time.deltaTime * rate / spawnInterval);
+            spawnProgress = Mathf.Min(1, spawnProgress + Time.deltaTime / interval);
             if (spawnProgress < 1 || now < retryAt) return;
 
             if (floor > 0)
@@ -215,9 +227,11 @@ namespace SpellMineVoxel.Enemies
         private bool CanPlaceGuard(Vector3 point)
         {
             if (view.Intersects(point) || Factory.NearGuard(point, guardSpacing)) return false;
+            int floor = CaveSpawn.Floor(point);
+            float radius = clearedRadius * (1f - 0.1f * Mathf.Clamp(floor - 1, 0, 4));
             foreach (var zone in cleared)
-                if ((point - zone.center).sqrMagnitude <= clearedRadius * clearedRadius &&
-                    CaveSpawn.Floor(point) == zone.floor) return false;
+                if ((point - zone.center).sqrMagnitude <= radius * radius &&
+                    floor == zone.floor) return false;
             return true;
         }
 

@@ -102,7 +102,7 @@ public class DestructionWandEffect : WandEffect
     {
         Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
         if (yaw != 0f) ray.direction = Quaternion.AngleAxis(yaw, mainCamera.transform.up) * ray.direction;
-        bool aimHit = Physics.Raycast(ray, out RaycastHit hit, 100f, impactMask, QueryTriggerInteraction.Ignore);
+        bool aimHit = FireBallEffect.CastImpact(ray.origin, 0f, ray.direction, 100f, impactMask, out RaycastHit hit);
         Vector3 aimPoint = aimHit ? hit.point : ray.GetPoint(100f);
         Vector3 launchOffset = muzzle.forward * forwardOffset;
         Vector3 spawnPosition = muzzle.position + launchOffset;
@@ -202,7 +202,7 @@ public class DestructionWandEffect : WandEffect
         float distance = launchOffset.magnitude;
         if (distance <= 0f) return false;
         Vector3 direction = launchOffset / distance;
-        return Physics.SphereCast(muzzle.position, radius, direction, out hit, distance, mask, QueryTriggerInteraction.Ignore)
+        return FireBallEffect.CastImpact(muzzle.position, radius, direction, distance, mask, out hit)
             || Physics.Raycast(muzzle.position, direction, out hit, distance, mask, QueryTriggerInteraction.Ignore);
     }
 
