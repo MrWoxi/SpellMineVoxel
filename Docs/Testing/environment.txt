@@ -1,0 +1,11 @@
+UTC 2026-12-14T07:21:46.1868202Z
+Unity Editor 6000.5.6f1
+Windows 10  (10.0.19045) 64bit
+AMD Ryzen 7 4800H with Radeon Graphics , 16 threads, RAM 15741 MiB
+NVIDIA GeForce GTX 1650, Direct3D12, VRAM 3935 MiB
+Chunk radii XZ=3, Y=2. Swordsmen in pursuit, fixed player. Process memory includes the Editor.
+1% low = reciprocal of mean duration of slowest ceil(1% of frames).
+Quality PC, 854x455, vSync=0, targetFPS=-1
+Seed=1076461843, chunk_objects=146
+Scene load to world ready (s)=3.2422
+PASS
