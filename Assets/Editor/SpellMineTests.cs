@@ -73,13 +73,29 @@ public sealed class SpellMineTests
         var progress = new AstralOreProgress(stats, () => true);
         int radius = Array.FindIndex(AstralSkillCatalog.Skills, s => s.Id == SkillId.Radius);
         int echo = Array.FindIndex(AstralSkillCatalog.Skills, s => s.Id == SkillId.Echo);
-        stats.AddMinedBlocks(new Dictionary<BlockType, int> { [Coal] = 8 }, 0f);
-        stats.SumCoins = 7;
+        const int startingCoal = 25;
+        const int startingCoins = 50;
+        stats.AddMinedBlocks(new Dictionary<BlockType, int> { [Coal] = startingCoal }, 0f);
+        stats.SumCoins = startingCoins;
+
+        var offer = progress.GetOffer(radius);
+        Assert.That(offer.State, Is.EqualTo(AstralOreProgress.State.Available));
+        var material = offer.Materials.Single();
+        Assert.That(material.Ore, Is.EqualTo(Coal));
+        Assert.That(material.Cost, Is.EqualTo(20));
+        Assert.That(offer.CoinCost, Is.EqualTo(40));
         Assert.That(progress.IsLocked(echo), Is.True);
+
         Assert.That(progress.TryPurchase(radius), Is.True);
+        int remainingCoal = startingCoal - material.Cost;
+        int remainingCoins = startingCoins - offer.CoinCost;
+        Assert.That(stats.GetBlockCount(Coal), Is.EqualTo(remainingCoal));
+        Assert.That(stats.SumCoins, Is.EqualTo(remainingCoins));
+
         Assert.That(progress.TryPurchase(radius), Is.False);
-        Assert.That(stats.GetBlockCount(Coal), Is.Zero);
-        Assert.That(stats.SumCoins, Is.Zero);
+        Assert.That(stats.GetBlockCount(Coal), Is.EqualTo(remainingCoal));
+        Assert.That(stats.SumCoins, Is.EqualTo(remainingCoins));
+        Assert.That(progress.Rank(radius), Is.EqualTo(1));
         Assert.That(stats.RadiusAttack, Is.EqualTo(3f));
         Assert.That(progress.IsLocked(echo), Is.False);
     }
