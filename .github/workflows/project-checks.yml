@@ -23,6 +23,11 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 Tools/CI/check_project.py
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check world generation
+        run: dotnet run --project Tools/CI/WorldChecks/WorldChecks.csproj --configuration Release
 
   edit-mode:
     name: Edit Mode and code coverage
